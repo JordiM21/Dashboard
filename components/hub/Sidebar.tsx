@@ -53,7 +53,7 @@ export default function Sidebar({ rail }: { rail: boolean }) {
   return (
     <nav className="sidebar" aria-label="Primary">
       <div className="sb-brand">
-        <span className="sb-logo">H</span>
+        <img className="sb-logo" src="/icons/icon-192.png?v=2" alt="" />
         <span className="headline sb-hide">Hub</span>
         <span className="spacer sb-hide" />
         <button className="icon-btn sb-hide" title="Collapse sidebar (Ctrl \)" onClick={() => A.setSettings({ sidebar: "rail" })} aria-label="Collapse sidebar">

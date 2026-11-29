@@ -6,7 +6,7 @@
 //   through: caching it would add an entry per navigation, forever.
 // - /api and anything cross-origin (Firebase, Stripe) is never cached.
 // Bump CACHE when routes are removed so old pages stop being served.
-const CACHE = "hub-v2-3";
+const CACHE = "hub-v2-4";
 const SHELL = ["/today", "/inbox", "/tasks", "/academy"];
 
 self.addEventListener("install", (event) => {

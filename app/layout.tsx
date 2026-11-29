@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   // "default" keeps the iOS status bar text dark on the light canvas (black-translucent would draw white text over it).
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Hub" },
   formatDetection: { telephone: false },
-  icons: { apple: "/icons/icon-192.png" },
+  icons: { icon: "/icons/icon-192.png?v=2", apple: "/icons/icon-192.png?v=2" },
 };
 
 export const viewport: Viewport = {
