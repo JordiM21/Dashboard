@@ -22,6 +22,7 @@ import type { GroupStatus } from "@/lib/hub/types";
 import type { CurriculumLevelDoc, GroupDoc } from "@/lib/types";
 import { Toolbar, useShell } from "../Shell";
 import { StudentBody } from "../Inspector";
+import StudentSheet from "../StudentSheet";
 import { Select, Avatar, Fade, Kpi, Progress, Segmented, Empty, spring, useDropdown } from "../ui";
 
 type Tab = "students" | "groups" | "curriculum";
@@ -188,9 +189,10 @@ function GroupCard({ g, selected, onOpen }: { g: GroupDoc; selected: boolean; on
   const when = scheduleLabel(slots);
   const late = mem.filter((x) => studentPaymentStatus(x.nextPayment) === "late").length;
   const first = slots[0] ?? { start: "22:00", minutes: 60 };
+  const [adding, setAdding] = useState(false);
   const seatTaker = (e: React.MouseEvent) => {
     const others = live.students.filter((x) => x.status === "active" && !mem.includes(x)).sort((a, b) => Number(!!a.classGroup) - Number(!!b.classGroup) || a.name.localeCompare(b.name));
-    drop(e, others.length ? others.map((x) => ({ label: x.name, hint: x.classGroup || "No group", onClick: () => setStudentGroup(x.id, g.name) })) : [{ label: "No active students to add" }]);
+    drop(e, [{ label: "New student…", onClick: () => setAdding(true) }, { sep: true, label: "" }, ...others.map((x) => ({ label: x.name, hint: x.classGroup || "No group", onClick: () => setStudentGroup(x.id, g.name) }))]);
   };
 
   return (
@@ -271,6 +273,7 @@ function GroupCard({ g, selected, onOpen }: { g: GroupDoc; selected: boolean; on
           ${mem.length * PRICE}/mo{late ? ` · ${late} late` : ""}
         </span>
       </div>
+      <StudentSheet open={adding} onClose={() => setAdding(false)} group={g.name} />
     </article>
   );
 }
@@ -293,6 +296,7 @@ function Students() {
     [live.students, s.studentMeta, lc, q]
   );
   const [sel, setSel] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const { mobile, inspect } = useShell();
   const selected = list.find((r) => r.x.id === sel)?.x.id ?? list[0]?.x.id;
   const count = (v: Lifecycle) => live.students.filter((x) => lifecycle(x, s.studentMeta[x.id]) === v).length;
@@ -306,7 +310,11 @@ function Students() {
           <MagnifyingGlass size={14} />
           <input className="input-bare callout" placeholder="Find a student" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        <button className="btn btn-sm" onClick={() => setAdding(true)}>
+          <Plus size={14} /> Add student
+        </button>
       </div>
+      <StudentSheet open={adding} onClose={() => setAdding(false)} />
       <div className="list-detail">
         <div className="card ld-list" role="listbox" aria-label="Students">
           {list.length === 0 && <Empty text="No students here." />}

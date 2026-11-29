@@ -18,6 +18,7 @@ import type { Collection, FieldDef, Goal, Item, Note, Task, TaskStatus } from "@
 import { Select, Avatar, Check, Progress, Segmented, spring, useSheetDrag } from "./ui";
 import { CoverPicker, IconPicker, TagInput, useAllTags } from "./Customize";
 import type { Rec } from "./Shell";
+import StudentSheet from "./StudentSheet";
 import { StudentLink } from "./screens/Finance";
 
 /** Desktop: slides in over the Dock. Phone: a full-height bottom sheet you can pull down to close. */
@@ -276,6 +277,7 @@ function StudentPanel({ id, onClose }: { id: string; onClose: () => void }) {
 export function StudentBody({ id }: { id: string }) {
   const s = useHub();
   const live = useLive();
+  const [editing, setEditing] = useState(false);
   const st = live.students.find((x) => x.id === id);
   if (!st) return null;
   const meta = s.studentMeta[id];
@@ -300,7 +302,12 @@ export function StudentBody({ id }: { id: string }) {
               {group && <span className="chip">{group.name}</span>}
             </div>
           </div>
+          <span className="spacer" />
+          <button className="btn btn-sm" onClick={() => setEditing(true)}>
+            <PencilSimple size={14} /> Edit
+          </button>
         </div>
+        <StudentSheet open={editing} onClose={() => setEditing(false)} student={st} />
         <div className="prop-grid">
           <span>Lifecycle</span>
           <Select className="select" value={lc} onChange={(e) => A.setStudentMeta(id, { lifecycle: e.target.value as any, churnedAt: ["churned", "alumni"].includes(e.target.value) ? today() : null })}>
