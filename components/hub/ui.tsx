@@ -3,6 +3,8 @@
 /** Work-layer primitives (Design Guide §7). */
 import { Children, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
+import { Selector } from "@astryxdesign/core/Selector";
+import { DateInput } from "@astryxdesign/core/DateInput";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -15,6 +17,7 @@ import {
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 import type { Area } from "@/lib/hub/types";
+import { formatDateDMY } from "@/lib/hub/util";
 
 export const ICONS: Record<string, PhIcon> = {
   GraduationCap, BookOpen, Heart, User, GameController, House, Target, Gift, Books, MapPin, CalendarHeart, Folder, Star, Briefcase, Airplane, Barbell, MusicNotes, Camera, Code, Plant, PawPrint,
@@ -278,8 +281,8 @@ export function useDropdown() {
 }
 
 /** Drop-in for <select>: same <option> children and onChange shape, but opens our own menu instead of the browser's list. */
-export function Select({ value, onChange, children, ...rest }: Omit<ComponentProps<"button">, "value" | "onChange"> & { value?: string | number | null; onChange: (e: { target: { value: string } }) => void }) {
-  const drop = useDropdown();
+/** The app-wide dropdown: `<option>` children in, Astryx Selector out. */
+export function Select({ value, onChange, children, style, disabled, "aria-label": label }: Omit<ComponentProps<"button">, "value" | "onChange"> & { value?: string | number | null; onChange: (e: { target: { value: string } }) => void }) {
   const current = String(value ?? "");
   const options = Children.toArray(children)
     .filter((o): o is ReactElement<{ children?: ReactNode; value?: string | number }> => isValidElement(o))
@@ -288,10 +291,16 @@ export function Select({ value, onChange, children, ...rest }: Omit<ComponentPro
       return { value: String(o.props.value ?? label), label };
     });
   return (
-    <button type="button" aria-haspopup="menu" {...rest} onClick={(e) => drop(e, options.map((o) => ({ label: o.label, checked: o.value === current, onClick: () => o.value !== current && onChange({ target: { value: o.value } }) })))}>
-      <span className="grow truncate">{options.find((o) => o.value === current)?.label}</span>
-      <CaretDown size={12} style={{ flex: "none" }} />
-    </button>
+    <Selector
+      label={label ?? "Select"}
+      isLabelHidden
+      size="sm"
+      width={style?.width ?? "100%"}
+      isDisabled={disabled}
+      options={options}
+      value={current}
+      onChange={(v) => v != null && v !== current && onChange({ target: { value: v } })}
+    />
   );
 }
 
@@ -457,4 +466,9 @@ export function useDrop(onDrop: (id: string) => void) {
       },
     },
   };
+}
+
+/** A date field that shows DD-MM-YYYY and hands back null when cleared. */
+export function DateField({ label, value, onChange, width }: { label: string; value?: string | null; onChange: (v: string | null) => void; width?: number | string }) {
+  return <DateInput label={label} isLabelHidden size="sm" width={width ?? "100%"} value={(value || undefined) as ComponentProps<typeof DateInput>["value"]} format={(v) => formatDateDMY(v)} onChange={(v) => onChange(v ?? null)} />;
 }

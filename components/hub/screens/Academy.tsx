@@ -6,10 +6,10 @@
  * Groups and curriculum are deliberately separate: planning which lesson a
  * group does lives in the Keeds app.
  */
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { Clock, MagnifyingGlass, PencilSimple, Plus, X, UsersThree, DotsThree, DotsSixVertical } from "@phosphor-icons/react";
+import { Clock, PencilSimple, Plus, X, UsersThree, DotsThree, DotsSixVertical, Circle } from "@phosphor-icons/react";
 import { useHub } from "@/lib/hub/store";
 import { useLive } from "@/lib/hub/live";
 import * as A from "@/lib/hub/actions";
@@ -23,9 +23,28 @@ import type { CurriculumLevelDoc, GroupDoc } from "@/lib/types";
 import { Toolbar, useShell } from "../Shell";
 import { StudentBody } from "../Inspector";
 import StudentSheet from "../StudentSheet";
-import { Select, Avatar, Fade, Kpi, Progress, Segmented, Empty, spring, useDropdown } from "../ui";
+import { Avatar, Fade, Segmented, Empty, spring, useDropdown } from "../ui";
+import { Stat } from "./Finance";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon } from "@astryxdesign/core/Icon";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { TimeInput } from "@astryxdesign/core/TimeInput";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { Token } from "@astryxdesign/core/Token";
 
 type Tab = "students" | "groups" | "curriculum";
+type Time = ComponentProps<typeof TimeInput>["value"];
 
 export default function AcademyPage() {
   return (
@@ -40,6 +59,7 @@ function Academy() {
   const live = useLive();
   const params = useSearchParams();
   const router = useRouter();
+  const { mobile } = useShell();
   const tab = ((["students", "groups", "curriculum"] as const).find((t) => t === params.get("tab")) ?? (params.get("group") ? "groups" : "students")) as Tab;
   const setTab = (t: Tab) => router.replace(`/academy?tab=${t}`, { scroll: false });
   const [groupId, setGroupId] = useState<string | null>(params.get("group"));
@@ -54,59 +74,40 @@ function Academy() {
   const churned = live.students.filter((x) => s.studentMeta[x.id]?.churnedAt?.startsWith(monthKey())).length;
   const paying = payingStudents(live, s);
   const avgTenure = paying.length ? paying.reduce((a, x) => a + tenureMonths(x, s.studentMeta[x.id]), 0) / paying.length : 0;
+  const big = (n: number | string) => <Heading level={2} type="display-2">{String(n)}</Heading>;
 
   return (
     <>
       <Toolbar areas={false} title="Academy">
         <Segmented label="Section" size="sm" value={tab} onChange={setTab} options={[{ value: "students", label: "Students", count: live.students.length }, { value: "groups", label: "Groups", count: live.groups.length }, { value: "curriculum", label: "Curriculum" }]} />
       </Toolbar>
-      <Fade className="canvas">
-        <section aria-label="Capacity" style={{ marginBottom: 28 }}>
-          <div className="row head-row" style={{ marginBottom: 12, alignItems: "baseline" }}>
-            <h1 className="display-xl">Academy</h1>
-            <span className="spacer" />
-            <span className="display-l">{free}</span>
-            <span className="callout muted">free seats · ${free * PRICE} MRR waiting to be filled</span>
-          </div>
-          <GroupBoard selected={tab === "groups" ? groupId : null} onOpen={(id) => (setGroupId(id), router.replace(`/academy?tab=groups&group=${id}`, { scroll: false }))} />
-          <div className="card" style={{ marginTop: 16 }}>
-            <div className="bento" style={{ gap: 24 }}>
-              <div className="span-3">
-                <Kpi label="Students to $1,500 target">
-                  <span className="display-l">{need}</span>
-                  <span className="callout muted">at ${PRICE}</span>
-                </Kpi>
-              </div>
-              <div className="span-3">
-                <Kpi label="Teaching hours / week" foot={<Progress value={nowH / hoursAtTarget()} thin />}>
-                  <span className="display-l">{Math.round(nowH)}</span>
-                  <span className="callout muted">of {hoursAtTarget()}h at target</span>
-                </Kpi>
-              </div>
-              <div className="span-3">
-                <Kpi label="Groups needed at target">
-                  <span className="display-l">{Math.ceil(1500 / PRICE / CAPACITY)}</span>
-                  <span className="callout muted">have {live.groups.filter((g) => groupStatus(s, g.id) !== "closed").length}</span>
-                </Kpi>
-              </div>
-              <div className="span-3">
-                <Kpi label="Churn this month · avg tenure">
-                  <span className="display-l">{churned}</span>
-                  <span className="callout muted">· {avgTenure.toFixed(1)} months</span>
-                </Kpi>
-              </div>
-            </div>
-            <p className="caption muted" style={{ margin: "14px 0 0" }}>
-              {free} seats left to fill. Scaling ads past {need} enrolments needs {Math.max(0, hoursAtTarget() - Math.round(nowH))} more teaching hours a week. Kommo lead counts arrive in Phase 3.
-            </p>
-          </div>
-        </section>
+      <Fade>
+        <VStack gap={mobile ? 4 : 6} padding={mobile ? 4 : 8} maxWidth={1280}>
+          <VStack as="section" aria-label="Capacity" gap={4}>
+            <HStack gap={3} vAlign="end" wrap="wrap">
+              <Heading level={1} type="display-1">Academy</Heading>
+              <StackItem size="fill">{null}</StackItem>
+              {big(free)}
+              <Text color="secondary">{`free seats · $${free * PRICE} MRR waiting to be filled`}</Text>
+            </HStack>
+            <GroupBoard selected={tab === "groups" ? groupId : null} onOpen={(id) => (setGroupId(id), router.replace(`/academy?tab=groups&group=${id}`, { scroll: false }))} />
+            <Grid columns={{ minWidth: 170, max: 4, repeat: "fit" }} gap={4}>
+              <Stat label="Students to $1,500 target" value={big(need)} foot={`at $${PRICE}`} />
+              <Stat label="Teaching hours / week" value={big(Math.round(nowH))} foot={<VStack gap={1.5}><Text type="supporting">{`of ${hoursAtTarget()}h at target`}</Text><ProgressBar label="Teaching hours" isLabelHidden value={Math.min(100, (nowH / hoursAtTarget()) * 100)} /></VStack>} />
+              <Stat label="Groups needed at target" value={big(Math.ceil(1500 / PRICE / CAPACITY))} foot={`have ${live.groups.filter((g) => groupStatus(s, g.id) !== "closed").length}`} />
+              <Stat label="Churn this month" value={big(churned)} foot={`avg tenure ${avgTenure.toFixed(1)} months`} />
+            </Grid>
+            <Text type="supporting">
+              {`${free} seats left to fill. Scaling ads past ${need} enrolments needs ${Math.max(0, hoursAtTarget() - Math.round(nowH))} more teaching hours a week.`}
+            </Text>
+          </VStack>
 
-        <Fade k={tab}>
-          {tab === "students" && <Students />}
-          {tab === "groups" && <Groups groupId={groupId ?? live.groups[0]?.id} />}
-          {tab === "curriculum" && <Curriculum />}
-        </Fade>
+          <Fade k={tab}>
+            {tab === "students" && <Students />}
+            {tab === "groups" && <Groups groupId={groupId ?? live.groups[0]?.id} />}
+            {tab === "curriculum" && <Curriculum />}
+          </Fade>
+        </VStack>
       </Fade>
     </>
   );
@@ -117,6 +118,12 @@ function Academy() {
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 const AGE_BANDS = ["7-10", "11-14"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const STATUS_OPTIONS = [{ value: "filling", label: "Filling" }, { value: "running", label: "Running" }, { value: "closed", label: "Closed" }];
+
+function PayBadge({ next }: { next?: string | null }) {
+  const pay = studentPaymentStatus(next);
+  return <Badge variant={pay === "late" ? "error" : pay === "pending" ? "warning" : pay === "up_to_date" ? "success" : "neutral"} label={PAYMENT_STATUS_LABEL[pay]} />;
+}
 
 async function setStudentGroup(id: string, classGroup: string): Promise<void> {
   const r = await authFetch(`/api/students/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ classGroup }) }).catch(() => null);
@@ -146,32 +153,31 @@ function GroupBoard({ selected, onOpen }: { selected: string | null; onOpen: (id
   };
 
   return (
-    <>
-      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))" }}>
+    <VStack gap={3}>
+      <Grid columns={{ minWidth: 300, repeat: "fill" }} gap={4}>
         {shown.map((g) => (
           <GroupCard key={g.id} g={g} selected={selected === g.id} onOpen={() => onOpen(g.id)} />
         ))}
-        <button className="card col" style={{ placeItems: "center", justifyContent: "center", minHeight: 120, borderStyle: "dashed", color: "var(--text-3)", boxShadow: "none" }} onClick={addGroup}>
-          <Plus size={18} /> New group
-        </button>
-      </div>
+        <ClickableCard label="New group" variant="transparent" onClick={addGroup} className="add-card">
+          <VStack gap={1} hAlign="center" vAlign="center" minHeight={120}>
+            <Icon icon={Plus} color="secondary" />
+            <Text color="secondary">New group</Text>
+          </VStack>
+        </ClickableCard>
+      </Grid>
       {noGroup.length + closed.length > 0 && (
-        <div className="row" style={{ marginTop: 12, flexWrap: "wrap" }}>
-          {noGroup.length > 0 && <span className="caption muted">Not in a group:</span>}
+        <HStack gap={1.5} vAlign="center" wrap="wrap">
+          {noGroup.length > 0 && <Text type="supporting">Not in a group:</Text>}
           {noGroup.map((x) => (
-            <button key={x.id} className="chip" onClick={() => inspect({ kind: "student", id: x.id })}>
-              {x.name}
-            </button>
+            <Token key={x.id} size="sm" label={x.name} onClick={() => inspect({ kind: "student", id: x.id })} />
           ))}
-          {closed.length > 0 && <span className="caption muted">Closed:</span>}
+          {closed.length > 0 && <Text type="supporting">Closed:</Text>}
           {closed.map((g) => (
-            <button key={g.id} className="chip" title="Set back to running" onClick={() => A.setGroupMeta(g.id, { status: "running" })}>
-              {g.name}
-            </button>
+            <Token key={g.id} size="sm" color="gray" label={g.name} onClick={() => A.setGroupMeta(g.id, { status: "running" })} />
           ))}
-        </div>
+        </HStack>
       )}
-    </>
+    </VStack>
   );
 }
 
@@ -196,85 +202,71 @@ function GroupCard({ g, selected, onOpen }: { g: GroupDoc; selected: boolean; on
   };
 
   return (
-    <article className="card col" style={{ gap: 12, ...(selected ? { boxShadow: "0 0 0 2px var(--accent)" } : {}) }}>
-      <div className="row">
-        <button className="headline grow" style={{ textAlign: "left" }} onClick={onOpen}>
-          {g.name}
-        </button>
-        <Select className="select" style={{ width: 124 }} aria-label={`${g.name} status`} value={groupStatus(s, g.id)} onChange={(e) => A.setGroupMeta(g.id, { status: e.target.value as GroupStatus })}>
-          <option value="filling">Filling</option>
-          <option value="running">Running</option>
-          <option value="closed">Closed</option>
-        </Select>
-      </div>
-      <button className="row callout" style={{ textAlign: "left", gap: 6, color: when ? undefined : "var(--warning-ink)" }} aria-expanded={editing} onClick={() => setEditing(!editing)}>
-        <Clock size={14} className="faint" />
-        <span className="grow">{when || "No time set"}</span>
-        <PencilSimple size={14} className="faint" />
-      </button>
-      {editing && (
-        <div className="col" style={{ gap: 8 }}>
-          <div className="row" style={{ gap: 4, flexWrap: "wrap" }} role="group" aria-label="Class days">
-            {WEEK.map((n) => {
-              const on = slots.some((x) => x.day === n);
-              return (
-                <button key={n} className={`chip ${on ? "accent" : ""}`} aria-pressed={on} onClick={() => A.setGroupMeta(g.id, { slots: on ? slots.filter((x) => x.day !== n) : [...slots, { day: n, start: first.start, minutes: first.minutes }] })}>
-                  {DAYS[n]}
-                </button>
-              );
-            })}
-          </div>
-          <div className="row">
-            <input className="input" type="time" style={{ width: 130 }} aria-label="Start time" disabled={!slots.length} value={first.start} onChange={(e) => e.target.value && A.setGroupMeta(g.id, { slots: slots.map((x) => ({ ...x, start: e.target.value })) })} />
-            <input className="input" type="number" min={15} step={15} style={{ width: 80 }} aria-label="Minutes" disabled={!slots.length} value={first.minutes} onChange={(e) => A.setGroupMeta(g.id, { slots: slots.map((x) => ({ ...x, minutes: Number(e.target.value) || 60 })) })} />
-            <span className="caption muted">min</span>
-          </div>
-        </div>
-      )}
-      <div className="row">
-        <Select className="select grow" style={{ minWidth: 0 }} aria-label={`${g.name} level`} value={meta.level ?? ""} onChange={(e) => A.setGroupMeta(g.id, { level: e.target.value })}>
-          <option value="">Any level</option>
-          {LEVELS.map((x) => (
-            <option key={x}>{x}</option>
+    <Card padding={5} className="group-card" data-selected={selected}>
+      <VStack gap={3}>
+        <HStack gap={2} vAlign="center">
+          <StackItem size="fill">
+            <Button variant="ghost" label={g.name} onClick={onOpen} className="group-name" />
+          </StackItem>
+          <Selector label={`${g.name} status`} isLabelHidden size="sm" width={124} options={STATUS_OPTIONS} value={groupStatus(s, g.id)} onChange={(v) => v && A.setGroupMeta(g.id, { status: v as GroupStatus })} />
+        </HStack>
+        <HStack>
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<Clock />}
+          endContent={<PencilSimple />}
+          label={when || "No time set"}
+          aria-expanded={editing}
+          onClick={() => setEditing(!editing)}
+          className={when ? undefined : "t-overdue"}
+        />
+        </HStack>
+        {editing && (
+          <VStack gap={2}>
+            <HStack gap={1} wrap="wrap" role="group" aria-label="Class days">
+              {WEEK.map((n) => {
+                const on = slots.some((x) => x.day === n);
+                return <ToggleButton key={n} size="sm" label={DAYS[n]} isPressed={on} onPressedChange={() => A.setGroupMeta(g.id, { slots: on ? slots.filter((x) => x.day !== n) : [...slots, { day: n, start: first.start, minutes: first.minutes }] })} />;
+              })}
+            </HStack>
+            <HStack gap={2} vAlign="center">
+              <TimeInput label="Start time" isLabelHidden size="sm" isDisabled={!slots.length} value={first.start as Time} onChange={(v) => v && A.setGroupMeta(g.id, { slots: slots.map((x) => ({ ...x, start: v })) })} />
+              <NumberInput label="Minutes" isLabelHidden size="sm" width={110} min={15} step={15} units="min" isDisabled={!slots.length} value={first.minutes} onChange={(v) => A.setGroupMeta(g.id, { slots: slots.map((x) => ({ ...x, minutes: Number(v) || 60 })) })} />
+            </HStack>
+          </VStack>
+        )}
+        <HStack gap={2}>
+          <StackItem size="fill">
+            <Selector label={`${g.name} level`} isLabelHidden size="sm" width="100%" options={[{ value: "", label: "Any level" }, ...LEVELS]} value={meta.level ?? ""} onChange={(v) => A.setGroupMeta(g.id, { level: v ?? "" })} />
+          </StackItem>
+          <StackItem size="fill">
+            <Selector label={`${g.name} age band`} isLabelHidden size="sm" width="100%" options={[{ value: "", label: "Any age" }, ...AGE_BANDS.map((x) => ({ value: x, label: `Age ${x}` }))]} value={meta.ageBand ?? ""} onChange={(v) => A.setGroupMeta(g.id, { ageBand: v ?? "" })} />
+          </StackItem>
+        </HStack>
+        <HStack gap={1.5} vAlign="center" wrap="wrap">
+          {mem.map((x) => (
+            <motion.button key={x.id} layout transition={spring.ui} initial={{ scale: 0.6 }} animate={{ scale: 1 }} className="seat" title={x.name} aria-label={`${x.name}, seat options`} onClick={(e) => drop(e, [{ label: "Open student", onClick: () => inspect({ kind: "student", id: x.id }) }, { label: `Remove from ${g.name}`, danger: true, onClick: () => setStudentGroup(x.id, "") }])}>
+              <Avatar name={x.name} src={x.photoUrl} />
+            </motion.button>
           ))}
-        </Select>
-        <Select className="select grow" style={{ minWidth: 0 }} aria-label={`${g.name} age band`} value={meta.ageBand ?? ""} onChange={(e) => A.setGroupMeta(g.id, { ageBand: e.target.value })}>
-          <option value="">Any age</option>
-          {AGE_BANDS.map((x) => (
-            <option key={x} value={x}>
-              Age {x}
-            </option>
+          {Array.from({ length: Math.max(0, open) }, (_, i) => (
+            <motion.button key={i} layout transition={spring.ui} className="seat-add" aria-label={`Add a student to ${g.name}`} onClick={seatTaker}>
+              <Plus size={14} />
+            </motion.button>
           ))}
-        </Select>
-      </div>
-      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-        {mem.map((x) => (
-          <motion.button key={x.id} layout transition={spring.ui} initial={{ scale: 0.6 }} animate={{ scale: 1 }} title={x.name} aria-label={`${x.name}, seat options`} onClick={(e) => drop(e, [{ label: "Open student", onClick: () => inspect({ kind: "student", id: x.id }) }, { label: `Remove from ${g.name}`, danger: true, onClick: () => setStudentGroup(x.id, "") }])}>
-            <Avatar name={x.name} src={x.photoUrl} />
-          </motion.button>
-        ))}
-        {Array.from({ length: Math.max(0, open) }, (_, i) => (
-          <motion.button key={i} layout transition={spring.ui} className="seat-add" aria-label={`Add a student to ${g.name}`} onClick={seatTaker}>
-            <Plus size={14} />
-          </motion.button>
-        ))}
-        <span className="spacer" />
-        <label className="row caption muted" style={{ gap: 4 }}>
-          {mem.length} /
-          <input className="input" type="number" min={1} style={{ width: 56 }} aria-label={`${g.name} capacity`} value={cap} onChange={(e) => A.setGroupMeta(g.id, { capacity: Number(e.target.value) || CAPACITY })} />
-        </label>
-      </div>
-      <div className="row">
-        <span className="callout" style={{ fontWeight: 500, color: open > 0 ? "var(--warning-ink)" : "var(--success-ink)" }}>
-          {seatsNeeded(g, live.students, s)}
-        </span>
-        <span className="spacer" />
-        <span className="caption muted">
-          ${mem.length * PRICE}/mo{late ? ` · ${late} late` : ""}
-        </span>
-      </div>
+          <StackItem size="fill">{null}</StackItem>
+          <Text type="supporting" hasTabularNumbers>{`${mem.length} /`}</Text>
+          <NumberInput label={`${g.name} capacity`} isLabelHidden size="sm" width={72} min={1} value={cap} onChange={(v) => A.setGroupMeta(g.id, { capacity: Number(v) || CAPACITY })} />
+        </HStack>
+        <HStack gap={2} vAlign="center">
+          <Badge variant={open > 0 ? "warning" : "success"} label={seatsNeeded(g, live.students, s)} />
+          <StackItem size="fill">{null}</StackItem>
+          <Text type="supporting" hasTabularNumbers>{`$${mem.length * PRICE}/mo${late ? ` · ${late} late` : ""}`}</Text>
+        </HStack>
+      </VStack>
       <StudentSheet open={adding} onClose={() => setAdding(false)} group={g.name} />
-    </article>
+    </Card>
   );
 }
 
@@ -290,7 +282,7 @@ function Students() {
   const list = useMemo(
     () =>
       live.students
-        .map((x) => ({ x, lc: lifecycle(x, s.studentMeta[x.id]), pay: studentPaymentStatus(x.nextPayment) }))
+        .map((x) => ({ x, lc: lifecycle(x, s.studentMeta[x.id]) }))
         .filter((r) => (lc === "all" || r.lc === lc) && (!q || r.x.name.toLowerCase().includes(q.toLowerCase())))
         .sort((a, b) => a.x.name.localeCompare(b.x.name)),
     [live.students, s.studentMeta, lc, q]
@@ -302,41 +294,44 @@ function Students() {
   const count = (v: Lifecycle) => live.students.filter((x) => lifecycle(x, s.studentMeta[x.id]) === v).length;
 
   return (
-    <>
-      <div className="row head-row" style={{ marginBottom: 12 }}>
+    <VStack gap={4}>
+      <HStack gap={2} vAlign="center" wrap="wrap">
         <Segmented label="Lifecycle" size="sm" value={lc} onChange={setLc} options={[{ value: "all" as const, label: "All", count: live.students.length }, ...LC_ORDER.filter((v) => count(v) > 0 || v === "active").map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1), count: count(v) }))]} />
-        <span className="spacer" />
-        <div className="row sb-search" style={{ width: 240, margin: 0 }}>
-          <MagnifyingGlass size={14} />
-          <input className="input-bare callout" placeholder="Find a student" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        <button className="btn btn-sm" onClick={() => setAdding(true)}>
-          <Plus size={14} /> Add student
-        </button>
-      </div>
+        <StackItem size="fill">{null}</StackItem>
+        <TextInput label="Find a student" isLabelHidden size="sm" width={240} startIcon="search" placeholder="Find a student" value={q} onChange={setQ} />
+        <Button size="sm" icon={<Plus />} label="Add student" onClick={() => setAdding(true)} />
+      </HStack>
       <StudentSheet open={adding} onClose={() => setAdding(false)} />
-      <div className="list-detail">
-        <div className="card ld-list" role="listbox" aria-label="Students">
-          {list.length === 0 && <Empty text="No students here." />}
-          {list.map(({ x, lc: l, pay }) => (
-            <button key={x.id} className="ld-row" role="option" aria-selected={x.id === selected} onClick={() => (mobile ? inspect({ kind: "student", id: x.id }) : setSel(x.id))}>
-              <Avatar name={x.name} src={x.photoUrl} />
-              <span className="grow col" style={{ gap: 0, minWidth: 0 }}>
-                <span className="truncate" style={{ fontWeight: 500 }}>
-                  {x.name}
-                </span>
-                <span className="caption muted">{x.classGroup || l}</span>
-              </span>
-              {l === "active" && <span className={`chip ${pay === "late" ? "danger" : pay === "pending" ? "warning" : pay === "up_to_date" ? "success" : ""}`}>{PAYMENT_STATUS_LABEL[pay]}</span>}
-              {l !== "active" && <span className="chip">{l}</span>}
-            </button>
-          ))}
-        </div>
-        <div className="card col" style={{ gap: 18, padding: 24 }}>
-          {selected ? <StudentBody id={selected} key={selected} /> : <Empty text="Pick a student." />}
-        </div>
-      </div>
-    </>
+      <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4}>
+        <Card padding={2}>
+          <VStack isScrollable height={560}>
+            {list.length === 0 ? (
+              <Empty text="No students here." />
+            ) : (
+              <List aria-label="Students">
+                {list.map(({ x, lc: l }) => (
+                  <ListItem
+                    key={x.id}
+                    itemKey={x.id}
+                    isSelected={x.id === selected}
+                    onClick={() => (mobile ? inspect({ kind: "student", id: x.id }) : setSel(x.id))}
+                    startContent={<Avatar name={x.name} src={x.photoUrl} />}
+                    label={x.name}
+                    description={x.classGroup || l}
+                    endContent={l === "active" ? <PayBadge next={x.nextPayment} /> : <Badge label={l} />}
+                  />
+                ))}
+              </List>
+            )}
+          </VStack>
+        </Card>
+        {!mobile && (
+          <Card padding={6}>
+            <VStack gap={4}>{selected ? <StudentBody id={selected} key={selected} /> : <Empty text="Pick a student." />}</VStack>
+          </Card>
+        )}
+      </Grid>
+    </VStack>
   );
 }
 
@@ -351,62 +346,49 @@ function Groups({ groupId }: { groupId?: string }) {
   const mem = members(g, live.students);
   const meta = s.groupMeta[g.id] ?? {};
   const slots = meta.slots ?? [];
+  const setSlot = (i: number, patch: Partial<(typeof slots)[number]>) => A.setGroupMeta(g.id, { slots: slots.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
 
   return (
-    <div className="bento">
-      <section className="card span-7">
-        <div className="card-head">
-          <UsersThree size={18} className="faint" />
-          <h2 className="title">{g.name}</h2>
-          <span className="spacer" />
-          <span className="callout muted">${mem.length * PRICE}/mo</span>
-        </div>
-        <div className="label" style={{ marginBottom: 8 }}>
-          Members · {mem.length}/{capacity(s, g.id)}
-        </div>
-        {mem.map((x) => (
-          <button key={x.id} className="ld-row" onClick={() => inspect({ kind: "student", id: x.id })}>
-            <Avatar name={x.name} src={x.photoUrl} />
-            <span className="grow" style={{ textAlign: "left" }}>
-              {x.name}
-            </span>
-            {(() => {
-              const pay = studentPaymentStatus(x.nextPayment);
-              return <span className={`chip ${pay === "late" ? "danger" : pay === "pending" ? "warning" : pay === "up_to_date" ? "success" : ""}`}>{PAYMENT_STATUS_LABEL[pay]}</span>;
-            })()}
-          </button>
-        ))}
-      </section>
-      <section className="card span-5 col" style={{ gap: 14 }}>
-        <div className="headline">Schedule</div>
-        {slots.map((sl, i) => (
-          <div key={i} className="row">
-            <Select className="select" style={{ width: 90 }} value={sl.day} onChange={(e) => A.setGroupMeta(g.id, { slots: slots.map((x, j) => (j === i ? { ...x, day: Number(e.target.value) } : x)) })}>
-              {DAYS.map((d, n) => (
-                <option key={d} value={n}>
-                  {d}
-                </option>
-              ))}
-            </Select>
-            <input className="input" type="time" style={{ width: 130 }} value={sl.start} onChange={(e) => A.setGroupMeta(g.id, { slots: slots.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)) })} />
-            <input className="input" type="number" style={{ width: 80 }} value={sl.minutes} onChange={(e) => A.setGroupMeta(g.id, { slots: slots.map((x, j) => (j === i ? { ...x, minutes: Number(e.target.value) } : x)) })} aria-label="Minutes" />
-            <span className="caption muted">min</span>
-            <button className="icon-btn" aria-label="Remove slot" onClick={() => A.setGroupMeta(g.id, { slots: slots.filter((_, j) => j !== i) })}>
-              <X size={14} />
-            </button>
-          </div>
-        ))}
-        <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => A.setGroupMeta(g.id, { slots: [...slots, { day: 1, start: "17:00", minutes: 60 }] })}>
-          <Plus size={14} /> Add class slot
-        </button>
-      </section>
-    </div>
+    <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4}>
+      <Card padding={5}>
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center">
+            <Icon icon={UsersThree} color="secondary" />
+            <Heading level={2}>{g.name}</Heading>
+            <StackItem size="fill">{null}</StackItem>
+            <Text color="secondary" hasTabularNumbers>{`$${mem.length * PRICE}/mo`}</Text>
+          </HStack>
+          <Text type="label" color="secondary">{`Members · ${mem.length}/${capacity(s, g.id)}`}</Text>
+          <List aria-label={`${g.name} members`}>
+            {mem.map((x) => (
+              <ListItem key={x.id} itemKey={x.id} onClick={() => inspect({ kind: "student", id: x.id })} startContent={<Avatar name={x.name} src={x.photoUrl} />} label={x.name} endContent={<PayBadge next={x.nextPayment} />} />
+            ))}
+          </List>
+        </VStack>
+      </Card>
+      <Card padding={5}>
+        <VStack gap={3}>
+          <Heading level={3}>Schedule</Heading>
+          {slots.map((sl, i) => (
+            <HStack key={i} gap={2} vAlign="center" wrap="wrap">
+              <Selector label="Day" isLabelHidden size="sm" width={96} options={DAYS.map((d, n) => ({ value: String(n), label: d }))} value={String(sl.day)} onChange={(v) => setSlot(i, { day: Number(v) })} />
+              <TimeInput label="Start time" isLabelHidden size="sm" value={sl.start as Time} onChange={(v) => v && setSlot(i, { start: v })} />
+              <NumberInput label="Minutes" isLabelHidden size="sm" width={110} units="min" value={sl.minutes} onChange={(v) => setSlot(i, { minutes: Number(v) })} />
+              <IconButton label="Remove slot" size="sm" variant="ghost" icon={<X />} onClick={() => A.setGroupMeta(g.id, { slots: slots.filter((_, j) => j !== i) })} />
+            </HStack>
+          ))}
+          <HStack>
+            <Button size="sm" icon={<Plus />} label="Add class slot" onClick={() => A.setGroupMeta(g.id, { slots: [...slots, { day: 1, start: "17:00", minutes: 60 }] })} />
+          </HStack>
+        </VStack>
+      </Card>
+    </Grid>
   );
 }
 
 /* ---------------------------------------------------------------- curriculum */
 
-const TINTS = ["var(--accent)", "var(--success)", "var(--warning)", "var(--epic)", "var(--ember)", "var(--volt)"];
+const TINTS = ["var(--color-accent)", "var(--color-success)", "var(--color-warning)", "var(--epic)", "var(--ember)", "var(--volt)"];
 
 async function board(path: string, method: string, body?: object): Promise<void> {
   const r = await authFetch(`/api/board/curriculum${path}`, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) }).catch(() => null);
@@ -464,110 +446,112 @@ function Curriculum() {
   if (!levels.length) return <Empty text="No curriculum yet." action="Add a stage" onAction={() => board("", "POST", { stageName: "Stage 1" })} />;
 
   return (
-    <div className="col" style={{ gap: 28 }}>
-      <p className="callout muted" style={{ margin: 0, maxWidth: 720 }}>
-        Your syllabus. Click to edit, drag to reorder.
-      </p>
+    <VStack gap={6}>
+      <Text color="secondary">Your syllabus. Click to edit, drag to reorder.</Text>
       {stages.map((stage, si) => {
         const tint = TINTS[si % TINTS.length];
         const own = levels.filter((l) => l.stageName === stage);
         return (
-          <section key={stage} className="col" style={{ gap: 12 }} onDragOver={hover("stage:" + stage)} onDrop={onDrop(stage, null, null)}>
-            <div className="row">
-              <span className="sb-dot" style={{ background: tint, width: 10, height: 10 }} />
-              <button className="headline" onClick={() => renameStage(stage)} title="Rename stage">
-                {stage}
-              </button>
-              <span className="caption faint">
-                Levels {own[0]?.levelNumber}–{own.at(-1)?.levelNumber}
-              </span>
-            </div>
-            <div className="grid-cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", paddingTop: 0, outline: over === "stage:" + stage ? `2px dashed ${tint}` : undefined, outlineOffset: 6, borderRadius: "var(--r-card)" }}>
+          <VStack as="section" key={stage} gap={3} onDragOver={hover("stage:" + stage)} onDrop={onDrop(stage, null, null)}>
+            <HStack gap={2} vAlign="center">
+              <Circle weight="fill" size={10} color={tint} />
+              <Button variant="ghost" label={stage} tooltip="Rename stage" onClick={() => renameStage(stage)} />
+              <Text type="supporting">{`Levels ${own[0]?.levelNumber}–${own.at(-1)?.levelNumber}`}</Text>
+            </HStack>
+            <Grid columns={{ minWidth: 260, repeat: "fill" }} gap={4} className="stage-grid" data-over={over === "stage:" + stage} style={{ "--tint": tint } as React.CSSProperties}>
               {own.map((l) => {
                 const c = l.color ?? tint;
                 return (
-                  <article
+                  <Card
                     key={l.id}
-                    className="card col"
+                    padding={4}
+                    className="level-card"
+                    data-over={over === "level:" + l.id}
+                    style={{ "--tint": c } as React.CSSProperties}
                     draggable
-                    onDragStart={(e) => e.dataTransfer.setData("text/plain", `level:${l.id}`)}
+                    onDragStart={(e: React.DragEvent) => e.dataTransfer.setData("text/plain", `level:${l.id}`)}
                     onDragOver={hover("level:" + l.id)}
                     onDragLeave={() => setOver(null)}
                     onDrop={onDrop(stage, l.id, null)}
-                    style={{ gap: 10, padding: 16, cursor: "grab", borderTop: `3px solid ${c}`, boxShadow: over === "level:" + l.id ? `0 0 0 2px ${c}` : undefined }}
                   >
-                    <div className="row" style={{ gap: 8 }}>
-                      <input key={l.emoji} className="input-bare" style={{ width: 28, fontSize: 20 }} defaultValue={l.emoji} aria-label="Level emoji" onBlur={(e) => commit(l, { emoji: e.target.value })} />
-                      <span className="display-m" style={{ color: c }}>
-                        {l.levelNumber}
-                      </span>
-                      <input key={l.title} className="input-bare headline grow" defaultValue={l.title} aria-label="Level title" onBlur={(e) => commit(l, { title: e.target.value.trim() || l.title })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-                      <button
-                        className="icon-btn"
-                        aria-label={`More for level ${l.levelNumber}`}
-                        onClick={(e) =>
-                          drop(e, [
-                            ...stages.filter((x) => x !== stage).map((x) => ({ label: `Move to ${x}`, onClick: () => moveLevel(l.id, x, null) })),
-                            { sep: true, label: "" },
-                            { label: "Delete level", danger: true, onClick: () => confirm(`Delete level ${l.levelNumber} · ${l.title}?`) && board(`/${l.id}`, "DELETE") },
-                          ])
-                        }
-                      >
-                        <DotsThree size={18} />
-                      </button>
-                    </div>
-                    <div className="col" style={{ gap: 4 }}>
-                      {l.subtopics.map((t, i) => (
-                        <div
-                          key={`${t}-${i}`}
-                          className="row"
-                          draggable
-                          onDragStart={(e) => (e.stopPropagation(), e.dataTransfer.setData("text/plain", `lesson:${l.id}:${i}`))}
-                          onDragOver={hover(`lesson:${l.id}:${i}`)}
-                          onDrop={onDrop(stage, l.id, i)}
-                          style={{ gap: 6, padding: "4px 8px", borderRadius: "var(--r-ctl)", background: "var(--bg-sunken)", cursor: "grab", borderTop: over === `lesson:${l.id}:${i}` ? `2px solid ${c}` : "2px solid transparent" }}
-                        >
-                          <DotsSixVertical size={14} className="faint" />
-                          <input className="input-bare callout grow" defaultValue={t} aria-label="Lesson" onBlur={(e) => commit(l, { subtopics: l.subtopics.map((x, j) => (j === i ? e.target.value.trim() || x : x)) })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-                          <button className="icon-btn" style={{ width: 22, height: 22 }} aria-label={`Remove ${t}`} onClick={() => commit(l, { subtopics: l.subtopics.filter((_, j) => j !== i) })}>
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ))}
-                      <input
-                        className="input-bare callout"
-                        style={{ padding: "4px 8px" }}
-                        placeholder="+ Add a lesson"
-                        aria-label={`Add a lesson to level ${l.levelNumber}`}
-                        onKeyDown={(e) => {
-                          const v = e.currentTarget.value.trim();
-                          if (e.key === "Enter" && v) {
-                            commit(l, { subtopics: [...l.subtopics, v] });
-                            e.currentTarget.value = "";
+                    <VStack gap={2}>
+                      <HStack gap={2} vAlign="center">
+                        <input key={l.emoji} className="input-bare level-emoji" defaultValue={l.emoji} aria-label="Level emoji" onBlur={(e) => commit(l, { emoji: e.target.value })} />
+                        <Heading level={3} type="display-3" className="level-num">{String(l.levelNumber)}</Heading>
+                        <StackItem size="fill">
+                          <input key={l.title} className="input-bare headline" defaultValue={l.title} aria-label="Level title" onBlur={(e) => commit(l, { title: e.target.value.trim() || l.title })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+                        </StackItem>
+                        <IconButton
+                          label={`More for level ${l.levelNumber}`}
+                          size="sm"
+                          variant="ghost"
+                          icon={<DotsThree />}
+                          onClick={(e) =>
+                            drop(e, [
+                              ...stages.filter((x) => x !== stage).map((x) => ({ label: `Move to ${x}`, onClick: () => moveLevel(l.id, x, null) })),
+                              { sep: true, label: "" },
+                              { label: "Delete level", danger: true, onClick: () => confirm(`Delete level ${l.levelNumber} · ${l.title}?`) && board(`/${l.id}`, "DELETE") },
+                            ])
                           }
-                        }}
-                      />
-                    </div>
-                  </article>
+                        />
+                      </HStack>
+                      <VStack gap={1}>
+                        {l.subtopics.map((t, i) => (
+                          <HStack
+                            key={`${t}-${i}`}
+                            gap={1.5}
+                            vAlign="center"
+                            className="lesson-chip"
+                            data-over={over === `lesson:${l.id}:${i}`}
+                            draggable
+                            onDragStart={(e) => (e.stopPropagation(), e.dataTransfer.setData("text/plain", `lesson:${l.id}:${i}`))}
+                            onDragOver={hover(`lesson:${l.id}:${i}`)}
+                            onDrop={onDrop(stage, l.id, i)}
+                          >
+                            <Icon icon={DotsSixVertical} size="xsm" color="secondary" />
+                            <StackItem size="fill">
+                              <input className="input-bare callout" defaultValue={t} aria-label="Lesson" onBlur={(e) => commit(l, { subtopics: l.subtopics.map((x, j) => (j === i ? e.target.value.trim() || x : x)) })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+                            </StackItem>
+                            <IconButton label={`Remove ${t}`} size="sm" variant="ghost" icon={<X />} onClick={() => commit(l, { subtopics: l.subtopics.filter((_, j) => j !== i) })} />
+                          </HStack>
+                        ))}
+                        <input
+                          className="input-bare callout lesson-add"
+                          placeholder="+ Add a lesson"
+                          aria-label={`Add a lesson to level ${l.levelNumber}`}
+                          onKeyDown={(e) => {
+                            const v = e.currentTarget.value.trim();
+                            if (e.key === "Enter" && v) {
+                              commit(l, { subtopics: [...l.subtopics, v] });
+                              e.currentTarget.value = "";
+                            }
+                          }}
+                        />
+                      </VStack>
+                    </VStack>
+                  </Card>
                 );
               })}
-              <button className="card col" style={{ placeItems: "center", justifyContent: "center", minHeight: 120, borderStyle: "dashed", color: "var(--text-3)", boxShadow: "none" }} onClick={() => board("", "POST", { stageName: stage })}>
-                <Plus size={18} /> Add level
-              </button>
-            </div>
-          </section>
+              <ClickableCard label="Add level" variant="transparent" className="add-card" onClick={() => board("", "POST", { stageName: stage })}>
+                <VStack gap={1} hAlign="center" vAlign="center" minHeight={120}>
+                  <Icon icon={Plus} color="secondary" />
+                  <Text color="secondary">Add level</Text>
+                </VStack>
+              </ClickableCard>
+            </Grid>
+          </VStack>
         );
       })}
-      <button
-        className="btn"
-        style={{ alignSelf: "flex-start" }}
-        onClick={() => {
-          const name = prompt("New stage name")?.trim();
-          if (name) board("", "POST", { stageName: name });
-        }}
-      >
-        <Plus size={14} /> Add stage
-      </button>
-    </div>
+      <HStack>
+        <Button
+          icon={<Plus />}
+          label="Add stage"
+          onClick={() => {
+            const name = prompt("New stage name")?.trim();
+            if (name) board("", "POST", { stageName: name });
+          }}
+        />
+      </HStack>
+    </VStack>
   );
 }

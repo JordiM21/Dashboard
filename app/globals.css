@@ -715,3 +715,20 @@ img { display: block; max-width: 100%; }
   .task-row { gap: var(--spacing-2); border-radius: var(--radius-element); }
   .task-row .t-actions { background: linear-gradient(90deg, transparent, var(--bg-raised) var(--spacing-4)); }
 }
+
+/* Academy on Astryx */
+.group-card[data-selected="true"] { box-shadow: 0 0 0 2px var(--color-accent); }
+.group-name { font-family: var(--font-fredoka); font-size: var(--font-size-lg); }
+.add-card { border: 1px dashed var(--color-border); }
+.stage-grid[data-over="true"] { outline: 2px dashed var(--tint); outline-offset: var(--spacing-1-5); border-radius: var(--radius-container); }
+.level-card { border-top: 3px solid var(--tint); cursor: grab; }
+.level-card[data-over="true"] { box-shadow: 0 0 0 2px var(--tint); }
+.level-num { color: var(--tint); }
+.level-emoji { width: 1.75em; font-size: var(--font-size-xl); }
+.lesson-chip { padding: var(--spacing-1) var(--spacing-2); border-radius: var(--radius-element); background: var(--color-background-muted); cursor: grab; border-top: 2px solid transparent; }
+.lesson-chip[data-over="true"] { border-top-color: var(--tint); }
+.lesson-add { padding: var(--spacing-1) var(--spacing-2); }
+.seat { border-radius: var(--radius-full); }
+.note-src { min-height: calc(var(--spacing-12) * 6); font-family: var(--font-family-code); font-size: var(--font-size-sm); }
+.input-bare[data-done="true"] { color: var(--color-text-secondary); text-decoration: line-through; }
+.insp-body textarea.input-bare { resize: none; }

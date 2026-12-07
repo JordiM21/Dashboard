@@ -2,7 +2,6 @@
 
 /** Inspector (§3): any record opens here, over the Dock, never over the canvas. Edits save as you type. */
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import ReactMarkdown from "react-markdown";
@@ -11,15 +10,28 @@ import { X, Archive, Plus, Trash, ArrowSquareOut, PushPin, CheckCircle, ArrowCou
 import { useHub } from "@/lib/hub/store";
 import { useLive } from "@/lib/hub/live";
 import * as A from "@/lib/hub/actions";
-import { lifecycle, members, price, tenureMonths, goalProgress } from "@/lib/hub/metrics";
+import { lifecycle, price, tenureMonths, goalProgress } from "@/lib/hub/metrics";
 import { studentPaymentStatus, PAYMENT_STATUS_LABEL } from "@/lib/studentStatus";
 import { formatDateDMY, money, nowIso, relDay, uid, today, hhmm } from "@/lib/hub/util";
 import type { Collection, FieldDef, Goal, Item, Note, Task, TaskStatus } from "@/lib/hub/types";
-import { Select, Avatar, Check, Progress, Segmented, spring, useSheetDrag } from "./ui";
+import { Select, Avatar, Check, Progress, Segmented, DateField, spring, useSheetDrag } from "./ui";
 import { CoverPicker, IconPicker, TagInput, useAllTags } from "./Customize";
 import type { Rec } from "./Shell";
 import StudentSheet from "./StudentSheet";
 import { StudentLink } from "./screens/Finance";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon } from "@astryxdesign/core/Icon";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { Token } from "@astryxdesign/core/Token";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 
 /** Desktop: slides in over the Dock. Phone: a full-height bottom sheet you can pull down to close. */
 export default function Inspector({ rec, onClose, mobile }: { rec: Rec; onClose: () => void; mobile?: boolean }) {
@@ -39,7 +51,7 @@ export default function Inspector({ rec, onClose, mobile }: { rec: Rec; onClose:
       <>
         <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
         <motion.div className="inspector inspector-sheet" role="dialog" aria-label="Inspector" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%", transition: { duration: 0.24, ease: [0.4, 0, 1, 1] } }} transition={spring.panel} {...drag}>
-          <div className="sheet-grab" aria-hidden />
+          <span className="sheet-grab" aria-hidden />
           {panels}
         </motion.div>
       </>
@@ -53,22 +65,61 @@ export default function Inspector({ rec, onClose, mobile }: { rec: Rec; onClose:
 
 function Head({ kind, onClose, children }: { kind: string; onClose: () => void; children?: ReactNode }) {
   return (
-    <div className="insp-head">
-      <span className="label">{kind}</span>
-      <span className="spacer" />
+    <HStack className="insp-head" gap={1} vAlign="center">
+      <Text type="label" color="secondary">{kind}</Text>
+      <StackItem size="fill">{null}</StackItem>
       {children}
-      <button className="icon-btn" onClick={onClose} aria-label="Close inspector (Esc)" title="Close (Esc)">
-        <X size={18} />
-      </button>
-    </div>
+      <IconButton label="Close inspector (Esc)" tooltip="Close (Esc)" variant="ghost" icon={<X />} onClick={onClose} />
+    </HStack>
+  );
+}
+
+function Body({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return (
+    <VStack className="insp-body" gap={5} style={style}>
+      {children}
+    </VStack>
+  );
+}
+
+/** A labelled property row; Props stacks them. */
+function Prop({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <HStack gap={3} vAlign="center">
+      <StackItem style={{ width: 104, flex: "none" }}>
+        <Text type="supporting">{label}</Text>
+      </StackItem>
+      <StackItem size="fill">{children}</StackItem>
+    </HStack>
+  );
+}
+const Props = ({ children }: { children: ReactNode }) => <VStack gap={2}>{children}</VStack>;
+
+function Section({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
+  return (
+    <VStack as="section" gap={1.5}>
+      <HStack gap={2} vAlign="center">
+        <Text type="label" color="secondary">{title}</Text>
+        <StackItem size="fill">{null}</StackItem>
+        {end}
+      </HStack>
+      {children}
+    </VStack>
   );
 }
 
 const Gone = ({ onClose }: { onClose: () => void }) => (
   <>
     <Head kind="Record" onClose={onClose} />
-    <div className="insp-body muted">This record no longer exists.</div>
+    <Body>
+      <Text color="secondary">This record no longer exists.</Text>
+    </Body>
   </>
+);
+
+const Txt = ({ label, value, onChange, placeholder }: { label: string; value?: string | null; onChange: (v: string) => void; placeholder?: string }) => <TextInput label={label} isLabelHidden size="sm" width="100%" value={value ?? ""} onChange={onChange} placeholder={placeholder} />;
+const Num = ({ label, value, onChange, units, width }: { label: string; value?: number | null; onChange: (v: number | null) => void; units?: string; width?: number }) => (
+  <NumberInput label={label} isLabelHidden size="sm" width={width ?? "100%"} units={units} value={value ?? null} onChange={(v) => onChange(Number.isFinite(v) ? v : null)} />
 );
 
 /* ---------------------------------------------------------------- task */
@@ -93,128 +144,123 @@ function TaskPanel({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <>
       <Head kind="Task" onClose={onClose}>
-        <button className="icon-btn" onClick={() => (A.archive("tasks", t.id, "Task archived"), onClose())} aria-label="Archive task" title="Archive">
-          <Archive size={18} />
-        </button>
+        <IconButton label="Archive task" tooltip="Archive" variant="ghost" icon={<Archive />} onClick={() => (A.archive("tasks", t.id, "Task archived"), onClose())} />
       </Head>
-      <div className="insp-body" style={{ borderTop: `4px solid ${area?.color ?? "transparent"}` }}>
-        <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
-          <span style={{ marginTop: 4 }}>
-            <Check
-              checked={t.status === "done"}
-              priority={t.priority}
-              label="Complete"
-              onChange={(e) => (t.status === "done" ? A.reopenTask(t.id) : A.completeTask(t.id, { x: e.clientX, y: e.clientY }))}
-            />
-          </span>
-          <textarea className="input-bare title" rows={2} style={{ resize: "none" }} value={t.title} onChange={(e) => up({ title: e.target.value })} aria-label="Title" />
-        </div>
+      <Body style={{ borderTop: `4px solid ${area?.color ?? "transparent"}` }}>
+        <HStack gap={3} vAlign="start">
+          <Check checked={t.status === "done"} priority={t.priority} label="Complete" onChange={(e) => (t.status === "done" ? A.reopenTask(t.id) : A.completeTask(t.id, { x: e.clientX, y: e.clientY }))} />
+          <StackItem size="fill">
+            <textarea className="input-bare title" rows={2} value={t.title} onChange={(e) => up({ title: e.target.value })} aria-label="Title" />
+          </StackItem>
+        </HStack>
         <Segmented label="Status" size="sm" value={t.status === "dropped" ? "next" : t.status} onChange={(v) => (v === "done" ? A.completeTask(t.id) : up({ status: v, completedAt: null }))} options={STATUSES} />
         {t.status === "waiting" && (
-          <div className="tile prop-grid">
-            <span>Waiting on</span>
-            <input className="input" value={t.waitingOn ?? ""} onChange={(e) => up({ waitingOn: e.target.value })} placeholder="Parent reply, template approval…" />
-            <span>Follow up</span>
-            <input className="input" type="date" value={t.followUp ?? ""} onChange={(e) => up({ followUp: e.target.value || null })} />
-          </div>
+          <Card variant="yellow" padding={3}>
+            <Props>
+              <Prop label="Waiting on">
+                <Txt label="Waiting on" value={t.waitingOn} onChange={(v) => up({ waitingOn: v })} placeholder="Parent reply, template approval…" />
+              </Prop>
+              <Prop label="Follow up">
+                <DateField label="Follow up" value={t.followUp} onChange={(v) => up({ followUp: v })} />
+              </Prop>
+            </Props>
+          </Card>
         )}
-        <div className="prop-grid">
-          <span>Area</span>
-          <Select className="select" value={t.areaId} onChange={(e) => up({ areaId: e.target.value })}>
-            {s.areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
-          <span>Project</span>
-          <Select className="select" value={t.projectId ?? ""} onChange={(e) => up({ projectId: e.target.value || null })}>
-            <option value="">None</option>
-            {s.projects.filter((p) => !p.archivedAt).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </Select>
-          <span>Priority</span>
-          <Segmented label="Priority" size="sm" value={String(t.priority)} onChange={(v) => up({ priority: Number(v) as 1 | 2 | 3 })} options={[{ value: "1", label: "P1" }, { value: "2", label: "P2" }, { value: "3", label: "P3" }]} />
-          <span>Scheduled</span>
-          <input className="input" type="date" value={t.scheduled ?? ""} onChange={(e) => up({ scheduled: e.target.value || null })} />
-          <span>Due</span>
-          <input className="input" type="date" value={t.due ?? ""} onChange={(e) => up({ due: e.target.value || null })} />
-          <span>Estimate</span>
-          <div className="row">
-            <input className="input" type="number" min={0} step={5} value={t.estimate ?? ""} onChange={(e) => up({ estimate: e.target.value ? Number(e.target.value) : null })} placeholder="min" style={{ width: 100 }} />
-            <span className="callout muted">minutes</span>
-          </div>
-          <span>Repeats</span>
-          <Select
-            className="select"
-            value={t.recurrence ? (t.recurrence.kind === "after" ? `after:${t.recurrence.n}` : t.recurrence.kind) : ""}
-            onChange={(e) => {
-              const v = e.target.value;
-              up({ recurrence: !v ? null : v.startsWith("after") ? { kind: "after", n: Number(v.split(":")[1]) } : v === "weekly" ? { kind: "weekly", days: [new Date().getDay()] } : { kind: v as "daily" | "monthly" } });
-            }}
-          >
-            <option value="">Never</option>
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-            <option value="after:3">3 days after completion</option>
-            <option value="after:7">7 days after completion</option>
-          </Select>
+        <Props>
+          <Prop label="Area">
+            <Select aria-label="Area" value={t.areaId} onChange={(e) => up({ areaId: e.target.value })}>
+              {s.areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </Select>
+          </Prop>
+          <Prop label="Project">
+            <Select aria-label="Project" value={t.projectId ?? ""} onChange={(e) => up({ projectId: e.target.value || null })}>
+              <option value="">None</option>
+              {s.projects.filter((p) => !p.archivedAt).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </Select>
+          </Prop>
+          <Prop label="Priority">
+            <Segmented label="Priority" size="sm" value={String(t.priority)} onChange={(v) => up({ priority: Number(v) as 1 | 2 | 3 })} options={[{ value: "1", label: "P1" }, { value: "2", label: "P2" }, { value: "3", label: "P3" }]} />
+          </Prop>
+          <Prop label="Scheduled">
+            <DateField label="Scheduled" value={t.scheduled} onChange={(v) => up({ scheduled: v })} />
+          </Prop>
+          <Prop label="Due">
+            <DateField label="Due" value={t.due} onChange={(v) => up({ due: v })} />
+          </Prop>
+          <Prop label="Estimate">
+            <Num label="Estimate" units="min" width={130} value={t.estimate} onChange={(v) => up({ estimate: v })} />
+          </Prop>
+          <Prop label="Repeats">
+            <Select
+              aria-label="Repeats"
+              value={t.recurrence ? (t.recurrence.kind === "after" ? `after:${t.recurrence.n}` : t.recurrence.kind) : ""}
+              onChange={(e) => {
+                const v = e.target.value;
+                up({ recurrence: !v ? null : v.startsWith("after") ? { kind: "after", n: Number(v.split(":")[1]) } : v === "weekly" ? { kind: "weekly", days: [new Date().getDay()] } : { kind: v as "daily" | "monthly" } });
+              }}
+            >
+              <option value="">Never</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="after:3">3 days after completion</option>
+              <option value="after:7">7 days after completion</option>
+            </Select>
+          </Prop>
           {t.recurrence?.kind === "weekly" && (
-            <>
-              <span>On</span>
-              <div className="row" style={{ gap: 4 }}>
+            <Prop label="On">
+              <HStack gap={1} wrap="wrap">
                 {"SMTWTFS".split("").map((d, i) => {
-                  const on = t.recurrence?.days?.includes(i);
-                  return (
-                    <button key={i} className={`btn btn-sm ${on ? "btn-accent" : ""}`} style={{ width: 30, padding: 0 }} aria-pressed={on} onClick={() => up({ recurrence: { kind: "weekly", days: on ? t.recurrence!.days!.filter((x) => x !== i) : [...(t.recurrence!.days ?? []), i] } })}>
-                      {d}
-                    </button>
-                  );
+                  const on = !!t.recurrence?.days?.includes(i);
+                  return <ToggleButton key={i} size="sm" label={d} isPressed={on} onPressedChange={() => up({ recurrence: { kind: "weekly", days: on ? t.recurrence!.days!.filter((x) => x !== i) : [...(t.recurrence!.days ?? []), i] } })} />;
                 })}
-              </div>
-            </>
+              </HStack>
+            </Prop>
           )}
-          <span>Student</span>
-          <Select className="select" value={t.studentId ?? ""} onChange={(e) => up({ studentId: e.target.value || null })}>
-            <option value="">None</option>
-            {live.students.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </Select>
-          <span>Group</span>
-          <Select className="select" value={t.groupId ?? ""} onChange={(e) => up({ groupId: e.target.value || null })}>
-            <option value="">None</option>
-            {live.groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+          <Prop label="Student">
+            <Select aria-label="Student" value={t.studentId ?? ""} onChange={(e) => up({ studentId: e.target.value || null })}>
+              <option value="">None</option>
+              {live.students.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+          </Prop>
+          <Prop label="Group">
+            <Select aria-label="Group" value={t.groupId ?? ""} onChange={(e) => up({ groupId: e.target.value || null })}>
+              <option value="">None</option>
+              {live.groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </Select>
+          </Prop>
+        </Props>
 
-        <section>
-          <div className="row" style={{ marginBottom: 6 }}>
-            <span className="label">Checklist</span>
-            <span className="spacer" />
-            {t.checklist.length > 0 && <span className="caption muted">{t.checklist.filter((c) => c.done).length}/{t.checklist.length}</span>}
-          </div>
+        <Section title="Checklist" end={t.checklist.length > 0 && <Text type="supporting" hasTabularNumbers>{`${t.checklist.filter((c) => c.done).length}/${t.checklist.length}`}</Text>}>
           {t.checklist.map((c) => (
-            <div key={c.id} className="row" style={{ minHeight: 32 }}>
+            <HStack key={c.id} gap={2} vAlign="center">
               <Check square checked={c.done} label={c.title} onChange={() => up({ checklist: t.checklist.map((x) => (x.id === c.id ? { ...x, done: !x.done } : x)) })} />
-              <input className="input-bare grow" value={c.title} onChange={(e) => up({ checklist: t.checklist.map((x) => (x.id === c.id ? { ...x, title: e.target.value } : x)) })} style={c.done ? { color: "var(--text-3)", textDecoration: "line-through" } : undefined} />
-              <button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Remove item" onClick={() => up({ checklist: t.checklist.filter((x) => x.id !== c.id) })}>
-                <X size={12} />
-              </button>
-            </div>
+              <StackItem size="fill">
+                <input className="input-bare" data-done={c.done} value={c.title} onChange={(e) => up({ checklist: t.checklist.map((x) => (x.id === c.id ? { ...x, title: e.target.value } : x)) })} />
+              </StackItem>
+              <IconButton label="Remove item" size="sm" variant="ghost" icon={<X />} onClick={() => up({ checklist: t.checklist.filter((x) => x.id !== c.id) })} />
+            </HStack>
           ))}
-          <form
-            className="row"
+          <HStack
+            as="form"
+            gap={2}
+            vAlign="center"
             onSubmit={(e) => {
               e.preventDefault();
               if (!newItem.trim()) return;
@@ -222,33 +268,29 @@ function TaskPanel({ id, onClose }: { id: string; onClose: () => void }) {
               setNewItem("");
             }}
           >
-            <Plus size={16} className="faint" />
-            <input className="input-bare callout" placeholder="Add a step" value={newItem} onChange={(e) => setNewItem(e.target.value)} />
-          </form>
-        </section>
+            <Icon icon={Plus} size="sm" color="secondary" />
+            <StackItem size="fill">
+              <input className="input-bare callout" placeholder="Add a step" value={newItem} onChange={(e) => setNewItem(e.target.value)} />
+            </StackItem>
+          </HStack>
+        </Section>
 
-        <label className="field">
-          <span>Notes</span>
-          <textarea className="textarea" value={t.notes} onChange={(e) => up({ notes: e.target.value })} placeholder="Context, links, what done looks like…" />
-        </label>
+        <TextArea label="Notes" rows={4} width="100%" value={t.notes} onChange={(v) => up({ notes: v })} placeholder="Context, links, what done looks like…" />
 
         {t.log.length > 0 && (
-          <section>
-            <div className="label" style={{ marginBottom: 6 }}>
-              Activity
-            </div>
+          <Section title="Activity">
             {[...t.log].reverse().slice(0, 8).map((l, i) => (
-              <div key={i} className="row callout muted" style={{ minHeight: 24 }}>
-                <span className="faint caption" style={{ width: 120 }}>
-                  {formatDateDMY(l.at)} {hhmm(new Date(l.at))}
-                </span>
-                {l.text}
-              </div>
+              <HStack key={i} gap={2} vAlign="center">
+                <StackItem style={{ width: 120, flex: "none" }}>
+                  <Text type="supporting" size="xsm" hasTabularNumbers>{`${formatDateDMY(l.at)} ${hhmm(new Date(l.at))}`}</Text>
+                </StackItem>
+                <Text type="supporting">{l.text}</Text>
+              </HStack>
             ))}
-            <div className="caption faint">Created {formatDateDMY(t.createdAt)}</div>
-          </section>
+            <Text type="supporting" size="xsm">{`Created ${formatDateDMY(t.createdAt)}`}</Text>
+          </Section>
         )}
-      </div>
+      </Body>
     </>
   );
 }
@@ -262,13 +304,11 @@ function StudentPanel({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <>
       <Head kind="Student" onClose={onClose}>
-        <button className="btn btn-sm" onClick={() => A.addTask({ title: `Follow up with ${st.name}'s parent`, areaId: "let", priority: 1, due: today(), studentId: id })}>
-          <Plus size={14} /> Follow-up task
-        </button>
+        <Button size="sm" icon={<Plus />} label="Follow-up task" onClick={() => A.addTask({ title: `Follow up with ${st.name}'s parent`, areaId: "let", priority: 1, due: today(), studentId: id })} />
       </Head>
-      <div className="insp-body">
+      <Body>
         <StudentBody id={id} />
-      </div>
+      </Body>
     </>
   );
 }
@@ -289,112 +329,110 @@ export function StudentBody({ id }: { id: string }) {
   const payments = live.transactions.filter((t) => t.studentId === id || (st.parentEmail && t.payerEmail === st.parentEmail)).slice(0, 8);
   const tasks = s.tasks.filter((t) => t.studentId === id && !t.archivedAt);
   const notes = s.notes.filter((n) => n.studentId === id && !n.archivedAt);
-  const tone = status === "late" ? "danger" : status === "pending" ? "warning" : status === "up_to_date" ? "success" : "";
+  const tone = status === "late" ? "error" : status === "pending" ? "warning" : status === "up_to_date" ? "success" : "neutral";
 
   return (
     <>
-        <div className="row" style={{ gap: 14 }}>
-          <Avatar name={st.name} src={st.photoUrl} size="lg" />
-          <div className="col" style={{ gap: 4 }}>
-            <h2 className="title">{st.name}</h2>
-            <div className="row">
-              <span className={`chip ${tone}`}>{PAYMENT_STATUS_LABEL[status]}</span>
-              {group && <span className="chip">{group.name}</span>}
-            </div>
-          </div>
-          <span className="spacer" />
-          <button className="btn btn-sm" onClick={() => setEditing(true)}>
-            <PencilSimple size={14} /> Edit
-          </button>
-        </div>
-        <StudentSheet open={editing} onClose={() => setEditing(false)} student={st} />
-        <div className="prop-grid">
-          <span>Lifecycle</span>
-          <Select className="select" value={lc} onChange={(e) => A.setStudentMeta(id, { lifecycle: e.target.value as any, churnedAt: ["churned", "alumni"].includes(e.target.value) ? today() : null })}>
+      <HStack gap={3} vAlign="center">
+        <Avatar name={st.name} src={st.photoUrl} size="lg" />
+        <StackItem size="fill">
+          <VStack gap={1}>
+            <Heading level={2}>{st.name}</Heading>
+            <HStack gap={1}>
+              <Badge variant={tone} label={PAYMENT_STATUS_LABEL[status]} />
+              {group && <Badge label={group.name} />}
+            </HStack>
+          </VStack>
+        </StackItem>
+        <Button size="sm" variant="secondary" icon={<PencilSimple />} label="Edit" onClick={() => setEditing(true)} />
+      </HStack>
+      <StudentSheet open={editing} onClose={() => setEditing(false)} student={st} />
+      <Props>
+        <Prop label="Lifecycle">
+          <Select aria-label="Lifecycle" value={lc} onChange={(e) => A.setStudentMeta(id, { lifecycle: e.target.value as any, churnedAt: ["churned", "alumni"].includes(e.target.value) ? today() : null })}>
             {["lead", "trial", "active", "paused", "alumni", "churned"].map((x) => (
               <option key={x} value={x}>
                 {x[0].toUpperCase() + x.slice(1)}
               </option>
             ))}
           </Select>
-          <span>Price paid</span>
-          <span>
-            ${price(st)}/mo {price(st) < 50 && <span className="chip accent">Discount</span>}
-          </span>
-          <span>Next payment</span>
-          <span>{formatDateDMY(st.nextPayment)}</span>
-          <span>Tenure</span>
-          <span>{tenureMonths(st, meta)} months</span>
-          <span>Start date</span>
-          <input className="input" type="date" value={meta?.startDate ?? (st.createdAt ?? "").slice(0, 10)} onChange={(e) => A.setStudentMeta(id, { startDate: e.target.value })} />
-          <span>Attendance</span>
-          <span>{att == null ? "No logs yet" : `${att}% · ${logs.length} lessons`}</span>
-          <span>Parent</span>
-          <span className="truncate">{st.parentEmail ?? "—"}</span>
-        </div>
-        {lc === "alumni" && (
-          <label className="field">
-            <span>Returning-student offer</span>
-            <input className="input" value={meta?.returningOffer ?? ""} onChange={(e) => A.setStudentMeta(id, { returningOffer: e.target.value })} placeholder="e.g. First month $40, sent 02-10" />
-          </label>
+        </Prop>
+        <Prop label="Price paid">
+          <HStack gap={2} vAlign="center">
+            <Text>{`$${price(st)}/mo`}</Text>
+            {price(st) < 50 && <Badge variant="purple" label="Discount" />}
+          </HStack>
+        </Prop>
+        <Prop label="Next payment">
+          <Text hasTabularNumbers>{formatDateDMY(st.nextPayment)}</Text>
+        </Prop>
+        <Prop label="Tenure">
+          <Text>{`${tenureMonths(st, meta)} months`}</Text>
+        </Prop>
+        <Prop label="Start date">
+          <DateField label="Start date" value={meta?.startDate ?? (st.createdAt ?? "").slice(0, 10)} onChange={(v) => v && A.setStudentMeta(id, { startDate: v })} />
+        </Prop>
+        <Prop label="Attendance">
+          <Text>{att == null ? "No logs yet" : `${att}% · ${logs.length} lessons`}</Text>
+        </Prop>
+        <Prop label="Parent">
+          <Text maxLines={1}>{st.parentEmail ?? "—"}</Text>
+        </Prop>
+      </Props>
+      {lc === "alumni" && <TextInput label="Returning-student offer" size="sm" width="100%" value={meta?.returningOffer ?? ""} onChange={(v) => A.setStudentMeta(id, { returningOffer: v })} placeholder="e.g. First month $40, sent 02-10" />}
+      <Section title="Payments">
+        {payments.length === 0 && <Text type="supporting">No payments linked yet.</Text>}
+        {payments.map((p) => (
+          <HStack key={p.id} gap={2} vAlign="center">
+            <StackItem style={{ width: 86, flex: "none" }}>
+              <Text type="supporting" hasTabularNumbers>{formatDateDMY(p.date)}</Text>
+            </StackItem>
+            <StackItem size="fill">
+              <Text maxLines={1}>{p.description}</Text>
+            </StackItem>
+            <Text weight="semibold" hasTabularNumbers>{`$${money(p.amount, 2)}`}</Text>
+          </HStack>
+        ))}
+      </Section>
+      <Section title="Tasks">
+        {tasks.length === 0 && <Text type="supporting">No linked tasks.</Text>}
+        {tasks.map((t) => (
+          <MiniTask key={t.id} t={t} />
+        ))}
+      </Section>
+      <Section title="Notes timeline" end={<Button size="sm" variant="ghost" icon={<Plus />} label="Note" onClick={() => A.addNote({ title: `Note · ${st.name}`, studentId: id, areaId: "let", type: "meeting" })} />}>
+        {st.notes && (
+          <Card variant="muted" padding={3}>
+            <Text>{st.notes}</Text>
+          </Card>
         )}
-        <section>
-          <div className="label" style={{ marginBottom: 6 }}>
-            Payments
-          </div>
-          {payments.length === 0 && <span className="callout faint">No payments linked yet.</span>}
-          {payments.map((p) => (
-            <div key={p.id} className="row callout" style={{ minHeight: 30 }}>
-              <span className="faint" style={{ width: 86 }}>
-                {formatDateDMY(p.date)}
-              </span>
-              <span className="grow truncate">{p.description}</span>
-              <span style={{ fontWeight: 600 }}>${money(p.amount, 2)}</span>
-            </div>
-          ))}
-        </section>
-        <section>
-          <div className="label" style={{ marginBottom: 6 }}>
-            Tasks
-          </div>
-          {tasks.length === 0 && <span className="callout faint">No linked tasks.</span>}
-          {tasks.map((t) => (
-            <MiniTask key={t.id} t={t} />
-          ))}
-        </section>
-        <section>
-          <div className="row" style={{ marginBottom: 6 }}>
-            <span className="label">Notes timeline</span>
-            <span className="spacer" />
-            <button className="btn btn-sm btn-ghost" onClick={() => A.addNote({ title: `Note · ${st.name}`, studentId: id, areaId: "let", type: "meeting" })}>
-              <Plus size={14} /> Note
-            </button>
-          </div>
-          {st.notes && <div className="tile callout" style={{ marginBottom: 6 }}>{st.notes}</div>}
-          {notes.map((n) => (
-            <div key={n.id} className="tile callout" style={{ marginBottom: 6 }}>
-              <div className="row">
-                <b>{n.title}</b>
-                <span className="spacer" />
-                <span className="caption faint">{formatDateDMY(n.createdAt)}</span>
-              </div>
-              <textarea className="input-bare callout" style={{ resize: "vertical", marginTop: 4 }} rows={2} value={n.body} onChange={(e) => A.updateNote(n.id, { body: e.target.value })} placeholder="Write…" />
-            </div>
-          ))}
-        </section>
+        {notes.map((n) => (
+          <Card key={n.id} variant="muted" padding={3}>
+            <VStack gap={1}>
+              <HStack gap={2} vAlign="center">
+                <Text weight="semibold">{n.title}</Text>
+                <StackItem size="fill">{null}</StackItem>
+                <Text type="supporting" size="xsm">{formatDateDMY(n.createdAt)}</Text>
+              </HStack>
+              <textarea className="input-bare callout" rows={2} value={n.body} onChange={(e) => A.updateNote(n.id, { body: e.target.value })} placeholder="Write…" />
+            </VStack>
+          </Card>
+        ))}
+      </Section>
     </>
   );
 }
 
 function MiniTask({ t }: { t: Task }) {
+  const done = t.status === "done";
   return (
-    <div className="row callout" style={{ minHeight: 32 }}>
-      <Check checked={t.status === "done"} priority={t.priority} label={t.title} onChange={(e) => (t.status === "done" ? A.reopenTask(t.id) : A.completeTask(t.id, { x: e.clientX, y: e.clientY }))} />
-      <span className="grow truncate" style={t.status === "done" ? { color: "var(--text-3)", textDecoration: "line-through" } : undefined}>
-        {t.title}
-      </span>
-      <span className="caption faint">{relDay(t.due ?? t.scheduled)}</span>
-    </div>
+    <HStack gap={2} vAlign="center">
+      <Check checked={done} priority={t.priority} label={t.title} onChange={(e) => (done ? A.reopenTask(t.id) : A.completeTask(t.id, { x: e.clientX, y: e.clientY }))} />
+      <StackItem size="fill">
+        <Text maxLines={1} hasStrikethrough={done} color={done ? "secondary" : "primary"}>{t.title}</Text>
+      </StackItem>
+      <Text type="supporting" size="xsm">{relDay(t.due ?? t.scheduled)}</Text>
+    </HStack>
   );
 }
 
@@ -410,63 +448,62 @@ function NotePanel({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <>
       <Head kind="Note" onClose={onClose}>
-        <button className="icon-btn" aria-pressed={n.pinned} title={n.pinned ? "Unpin" : "Pin to top"} onClick={() => up({ pinned: !n.pinned })} style={n.pinned ? { color: "var(--accent)" } : undefined}>
-          <PushPin size={18} weight={n.pinned ? "fill" : "regular"} />
-        </button>
-        <button className="icon-btn" title={edit ? "Preview" : "Edit"} onClick={() => setEdit(!edit)}>
-          {edit ? <Eye size={18} /> : <PencilSimple size={18} />}
-        </button>
-        <button className="icon-btn" onClick={() => (A.archive("notes", n.id, "Note archived"), onClose())} aria-label="Archive note">
-          <Archive size={18} />
-        </button>
+        <ToggleButton label={n.pinned ? "Unpin" : "Pin to top"} icon={<PushPin weight={n.pinned ? "fill" : "regular"} />} isPressed={n.pinned} onPressedChange={() => up({ pinned: !n.pinned })} />
+        <IconButton label={edit ? "Preview" : "Edit"} tooltip={edit ? "Preview" : "Edit"} variant="ghost" icon={edit ? <Eye /> : <PencilSimple />} onClick={() => setEdit(!edit)} />
+        <IconButton label="Archive note" tooltip="Archive" variant="ghost" icon={<Archive />} onClick={() => (A.archive("notes", n.id, "Note archived"), onClose())} />
       </Head>
-      <div className="insp-body">
+      <Body>
         {n.cover && <CoverPicker value={n.cover} onChange={(cover) => up({ cover })} height={120} />}
-        <div className="row" style={{ gap: 10 }}>
+        <HStack gap={2} vAlign="center">
           <IconPicker icon={n.icon ?? "Note"} color={s.areas.find((a) => a.id === n.areaId)?.color} size={36} onIcon={(icon) => up({ icon })} />
-          <input className="input-bare title grow" value={n.title} onChange={(e) => up({ title: e.target.value })} aria-label="Title" />
+          <StackItem size="fill">
+            <input className="input-bare title" value={n.title} onChange={(e) => up({ title: e.target.value })} aria-label="Title" />
+          </StackItem>
           {!n.cover && <CoverPicker value={undefined} compact onChange={(cover) => up({ cover })} />}
-        </div>
-        <div className="prop-grid">
-          <span>Type</span>
-          <Segmented label="Type" size="sm" value={n.type} onChange={(v) => up({ type: v })} options={[{ value: "doc", label: "Doc" }, { value: "plan", label: "Plan" }, { value: "meeting", label: "Meeting" }, { value: "reference", label: "Ref" }]} />
-          <span>Area</span>
-          <Select className="select" value={n.areaId} onChange={(e) => up({ areaId: e.target.value })}>
-            {s.areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
-          <span>Project</span>
-          <Select className="select" value={n.projectId ?? ""} onChange={(e) => up({ projectId: e.target.value || null })}>
-            <option value="">None</option>
-            {s.projects.filter((p) => !p.archivedAt).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </Select>
-          <span>Link</span>
-          <div className="row">
-            <input className="input" value={n.link ?? ""} onChange={(e) => up({ link: e.target.value })} placeholder="obsidian://… or https://…" />
-            {n.link && (
-              <a className="icon-btn" href={n.link} target={n.link.startsWith("obsidian:") ? undefined : "_blank"} rel="noreferrer" aria-label="Open link">
-                <ArrowSquareOut size={18} />
-              </a>
-            )}
-          </div>
-          <span>Tags</span>
-          <TagInput value={n.tags ?? []} onChange={(tags) => up({ tags })} suggest={tags} />
-        </div>
+        </HStack>
+        <Props>
+          <Prop label="Type">
+            <Segmented label="Type" size="sm" value={n.type} onChange={(v) => up({ type: v })} options={[{ value: "doc", label: "Doc" }, { value: "plan", label: "Plan" }, { value: "meeting", label: "Meeting" }, { value: "reference", label: "Ref" }]} />
+          </Prop>
+          <Prop label="Area">
+            <Select aria-label="Area" value={n.areaId} onChange={(e) => up({ areaId: e.target.value })}>
+              {s.areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </Select>
+          </Prop>
+          <Prop label="Project">
+            <Select aria-label="Project" value={n.projectId ?? ""} onChange={(e) => up({ projectId: e.target.value || null })}>
+              <option value="">None</option>
+              {s.projects.filter((p) => !p.archivedAt).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </Select>
+          </Prop>
+          <Prop label="Link">
+            <HStack gap={1} vAlign="center">
+              <StackItem size="fill">
+                <Txt label="Link" value={n.link} onChange={(v) => up({ link: v })} placeholder="obsidian://… or https://…" />
+              </StackItem>
+              {n.link && <IconButton label="Open link" size="sm" variant="ghost" icon={<ArrowSquareOut />} onClick={() => window.open(n.link!, n.link!.startsWith("obsidian:") ? "_self" : "_blank", "noreferrer")} />}
+            </HStack>
+          </Prop>
+          <Prop label="Tags">
+            <TagInput value={n.tags ?? []} onChange={(tags) => up({ tags })} suggest={tags} />
+          </Prop>
+        </Props>
         {edit ? (
-          <textarea className="textarea" style={{ minHeight: 320, fontFamily: "var(--font-mono)", fontSize: 13 }} value={n.body} onChange={(e) => up({ body: e.target.value })} placeholder="Markdown…" autoFocus />
+          <textarea className="textarea note-src" value={n.body} onChange={(e) => up({ body: e.target.value })} placeholder="Markdown…" autoFocus />
         ) : (
-          <div className="prose" onDoubleClick={() => setEdit(true)}>
+          <section className="prose" onDoubleClick={() => setEdit(true)}>
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{n.body || "_Empty — double-click to write._"}</ReactMarkdown>
-          </div>
+          </section>
         )}
-      </div>
+      </Body>
     </>
   );
 }
@@ -476,14 +513,14 @@ function NotePanel({ id, onClose }: { id: string; onClose: () => void }) {
 export function FieldInput({ f, value, onChange }: { f: FieldDef; value: unknown; onChange: (v: unknown) => void }) {
   switch (f.type) {
     case "number":
-      return <input className="input" type="number" value={(value as number) ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
+      return <Num label={f.label} value={value as number} onChange={onChange} />;
     case "date":
-      return <input className="input" type="date" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
+      return <DateField label={f.label} value={value as string} onChange={(v) => onChange(v ?? "")} />;
     case "checkbox":
       return <Check square checked={!!value} label={f.label} onChange={() => onChange(!value)} />;
     case "select":
       return (
-        <Select className="select" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)}>
+        <Select aria-label={f.label} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)}>
           <option value="">—</option>
           {f.options?.map((o) => (
             <option key={o}>{o}</option>
@@ -493,17 +530,15 @@ export function FieldInput({ f, value, onChange }: { f: FieldDef; value: unknown
     case "multiselect": {
       const arr = (value as string[]) ?? [];
       return (
-        <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
+        <HStack gap={1} wrap="wrap">
           {f.options?.map((o) => (
-            <button key={o} className={`chip ${arr.includes(o) ? "accent" : ""}`} onClick={() => onChange(arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o])}>
-              {o}
-            </button>
+            <Token key={o} size="sm" color={arr.includes(o) ? "purple" : "default"} label={o} onClick={() => onChange(arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o])} />
           ))}
-        </div>
+        </HStack>
       );
     }
     default:
-      return <input className="input" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} type={f.type === "url" || f.type === "image" ? "url" : "text"} />;
+      return <Txt label={f.label} value={value as string} onChange={onChange} />;
   }
 }
 
@@ -517,42 +552,39 @@ function ItemPanel({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <>
       <Head kind={c.name} onClose={onClose}>
-        <button className="icon-btn" onClick={() => (A.archive("items", it.id, "Item archived"), onClose())} aria-label="Archive item">
-          <Archive size={18} />
-        </button>
+        <IconButton label="Archive item" tooltip="Archive" variant="ghost" icon={<Archive />} onClick={() => (A.archive("items", it.id, "Item archived"), onClose())} />
       </Head>
-      <div className="insp-body">
+      <Body>
         {it.image ? <CoverPicker value={it.image} onChange={(image) => up({ image })} height={200} /> : <CoverPicker value={undefined} onChange={(image) => up({ image })} />}
         <input className="input-bare title" value={it.title} onChange={(e) => up({ title: e.target.value })} aria-label="Title" />
-        <textarea className="textarea" style={{ minHeight: 70 }} value={it.description ?? ""} onChange={(e) => up({ description: e.target.value })} placeholder="Notes, thoughts, where you left off…" aria-label="Description" />
-        {it.doneAt && <span className="chip success">Done · {formatDateDMY(it.doneAt)}</span>}
-        <div className="prop-grid">
-          {c.fields.map((f) => (
-            <FieldRow key={f.key} label={f.label}>
-              <FieldInput f={f} value={it.values[f.key]} onChange={(v) => up({ values: { [f.key]: v } })} />
-            </FieldRow>
-          ))}
-          <span>Link</span>
-          <input className="input" value={it.link ?? ""} onChange={(e) => up({ link: e.target.value })} placeholder="https://…" />
-          <span>Tags</span>
-          <TagInput value={it.tags ?? []} onChange={(tags) => up({ tags })} suggest={tags} />
-        </div>
-        {!c.doneField && (
-          <button className="btn" onClick={() => up({ doneAt: it.doneAt ? null : nowIso() })}>
-            {it.doneAt ? <ArrowCounterClockwise size={16} /> : <CheckCircle size={16} />} {it.doneAt ? "Mark not done" : "Mark done"}
-          </button>
+        <TextArea label="Description" isLabelHidden rows={3} width="100%" value={it.description ?? ""} onChange={(v) => up({ description: v })} placeholder="Notes, thoughts, where you left off…" />
+        {it.doneAt && (
+          <HStack>
+            <Badge variant="success" label={`Done · ${formatDateDMY(it.doneAt)}`} />
+          </HStack>
         )}
-      </div>
+        <Props>
+          {c.fields.map((f) => (
+            <Prop key={f.key} label={f.label}>
+              <FieldInput f={f} value={it.values[f.key]} onChange={(v) => up({ values: { [f.key]: v } })} />
+            </Prop>
+          ))}
+          <Prop label="Link">
+            <Txt label="Link" value={it.link} onChange={(v) => up({ link: v })} placeholder="https://…" />
+          </Prop>
+          <Prop label="Tags">
+            <TagInput value={it.tags ?? []} onChange={(tags) => up({ tags })} suggest={tags} />
+          </Prop>
+        </Props>
+        {!c.doneField && (
+          <HStack>
+            <Button variant="secondary" icon={it.doneAt ? <ArrowCounterClockwise /> : <CheckCircle />} label={it.doneAt ? "Mark not done" : "Mark done"} onClick={() => up({ doneAt: it.doneAt ? null : nowIso() })} />
+          </HStack>
+        )}
+      </Body>
     </>
   );
 }
-
-const FieldRow = ({ label, children }: { label: string; children: ReactNode }) => (
-  <>
-    <span>{label}</span>
-    <div>{children}</div>
-  </>
-);
 
 /* ---------------------------------------------------------------- goal */
 
@@ -561,90 +593,93 @@ function GoalPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const s = useHub();
   const live = useLive();
   const g = s.goals.find((x) => x.id === id);
-  const [val, setVal] = useState("");
+  const [val, setVal] = useState<number | null>(null);
   const prog = useMemo(() => (g ? goalProgress(g, s, live) : null), [g, s, live]);
   if (!g || !prog) return <Gone onClose={onClose} />;
   const up = (p: Partial<Goal>) => A.updateGoal(g.id, p);
   const someday = g.horizon === "someday";
+  const fmt = (v: number) => (g.unit === "$" ? `$${money(v)}` : `${v} ${g.unit}`);
   return (
     <>
       <Head kind={someday ? "Plan" : "Goal"} onClose={onClose}>
         {someday && (
-          <button
-            className="btn btn-sm"
+          <Button
+            size="sm"
+            label="Promote to project"
             onClick={() => {
               const p = A.addProject({ title: g.title, areaId: g.areaId, outcome: "", status: "planned" });
               A.updateGoal(g.id, { planStatus: "booked", projectId: p.id });
               router.push(`/tasks/p/${p.id}`);
             }}
-          >
-            Promote to project
-          </button>
+          />
         )}
-        <button className="icon-btn" onClick={() => (A.archive("goals", g.id, "Archived"), onClose())} aria-label="Archive">
-          <Trash size={18} />
-        </button>
+        <IconButton label="Archive" tooltip="Archive" variant="ghost" icon={<Trash />} onClick={() => (A.archive("goals", g.id, "Archived"), onClose())} />
       </Head>
-      <div className="insp-body">
+      <Body>
         {g.cover && <CoverPicker value={g.cover} onChange={(cover) => up({ cover })} height={120} />}
-        <div className="row" style={{ gap: 10 }}>
+        <HStack gap={2} vAlign="center">
           <IconPicker icon={g.icon ?? (someday ? "Folder" : "Target")} color={s.areas.find((a) => a.id === g.areaId)?.color} size={36} onIcon={(icon) => up({ icon })} />
-          <input className="input-bare title grow" value={g.title} onChange={(e) => up({ title: e.target.value })} aria-label="Title" />
+          <StackItem size="fill">
+            <input className="input-bare title" value={g.title} onChange={(e) => up({ title: e.target.value })} aria-label="Title" />
+          </StackItem>
           {!g.cover && <CoverPicker value={undefined} compact onChange={(cover) => up({ cover })} />}
-        </div>
-        <textarea className="input-bare callout inline-edit" rows={2} style={{ resize: "none", color: "var(--text-2)" }} value={g.description ?? ""} onChange={(e) => up({ description: e.target.value })} placeholder="Why this matters…" aria-label="Description" />
+        </HStack>
+        <textarea className="input-bare callout inline-edit" rows={2} value={g.description ?? ""} onChange={(e) => up({ description: e.target.value })} placeholder="Why this matters…" aria-label="Description" />
         {!someday && (
-          <div className="col">
+          <VStack gap={2}>
             <Progress value={prog.pct} label="Goal progress" />
-            <div className="row callout">
-              <b>
-                {g.unit === "$" ? `$${money(prog.value)}` : prog.value} / {g.unit === "$" ? `$${money(prog.target)}` : `${prog.target} ${g.unit}`}
-              </b>
-              <span className="spacer" />
-              <span className="muted">{prog.pace ?? (prog.defeated ? "Defeated" : "")}</span>
-            </div>
-          </div>
+            <HStack gap={2} vAlign="center">
+              <Text weight="semibold" hasTabularNumbers>{`${g.unit === "$" ? `$${money(prog.value)}` : prog.value} / ${fmt(prog.target)}`}</Text>
+              <StackItem size="fill">{null}</StackItem>
+              <Text type="supporting">{prog.pace ?? (prog.defeated ? "Defeated" : "")}</Text>
+            </HStack>
+          </VStack>
         )}
-        <div className="prop-grid">
-          <span>Area</span>
-          <Select className="select" value={g.areaId} onChange={(e) => up({ areaId: e.target.value })}>
-            {s.areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
-          <span>Horizon</span>
-          <Segmented label="Horizon" size="sm" value={g.horizon} onChange={(v) => up({ horizon: v })} options={[{ value: "week", label: "Week" }, { value: "quarter", label: "Quarter" }, { value: "year", label: "Year" }, { value: "someday", label: "Someday" }]} />
+        <Props>
+          <Prop label="Area">
+            <Select aria-label="Area" value={g.areaId} onChange={(e) => up({ areaId: e.target.value })}>
+              {s.areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </Select>
+          </Prop>
+          <Prop label="Horizon">
+            <Segmented label="Horizon" size="sm" value={g.horizon} onChange={(v) => up({ horizon: v })} options={[{ value: "week", label: "Week" }, { value: "quarter", label: "Quarter" }, { value: "year", label: "Year" }, { value: "someday", label: "Someday" }]} />
+          </Prop>
           {someday ? (
             <>
-              <span>Timeframe</span>
-              <input className="input" value={g.timeframe ?? ""} onChange={(e) => up({ timeframe: e.target.value })} placeholder="Spring, next year…" />
-              <span>Budget</span>
-              <input className="input" type="number" value={g.budget ?? ""} onChange={(e) => up({ budget: e.target.value ? Number(e.target.value) : null })} />
-              <span>Status</span>
-              <Select className="select" value={g.planStatus ?? "idea"} onChange={(e) => up({ planStatus: e.target.value as Goal["planStatus"] })}>
-                <option value="idea">Idea</option>
-                <option value="saving">Saving</option>
-                <option value="booked">Booked</option>
-                <option value="done">Done</option>
-              </Select>
+              <Prop label="Timeframe">
+                <Txt label="Timeframe" value={g.timeframe} onChange={(v) => up({ timeframe: v })} placeholder="Spring, next year…" />
+              </Prop>
+              <Prop label="Budget">
+                <Num label="Budget" units="$" value={g.budget} onChange={(v) => up({ budget: v })} />
+              </Prop>
+              <Prop label="Status">
+                <Select aria-label="Status" value={g.planStatus ?? "idea"} onChange={(e) => up({ planStatus: e.target.value as Goal["planStatus"] })}>
+                  <option value="idea">Idea</option>
+                  <option value="saving">Saving</option>
+                  <option value="booked">Booked</option>
+                  <option value="done">Done</option>
+                </Select>
+              </Prop>
             </>
           ) : (
             <>
-              <span>Source</span>
-              <Select className="select" value={g.metric} onChange={(e) => up({ metric: e.target.value as Goal["metric"] })}>
-                <option value="mrr">Stripe · MRR</option>
-                <option value="students">Stripe · paying students</option>
-                <option value="revenue">Stripe · revenue this month</option>
-                <option value="tasks">Tasks done in a project</option>
-                <option value="collection">Collection items done</option>
-                <option value="manual">Manual entry</option>
-              </Select>
+              <Prop label="Source">
+                <Select aria-label="Source" value={g.metric} onChange={(e) => up({ metric: e.target.value as Goal["metric"] })}>
+                  <option value="mrr">Stripe · MRR</option>
+                  <option value="students">Stripe · paying students</option>
+                  <option value="revenue">Stripe · revenue this month</option>
+                  <option value="tasks">Tasks done in a project</option>
+                  <option value="collection">Collection items done</option>
+                  <option value="manual">Manual entry</option>
+                </Select>
+              </Prop>
               {g.metric === "tasks" && (
-                <>
-                  <span>Project</span>
-                  <Select className="select" value={g.projectId ?? ""} onChange={(e) => up({ projectId: e.target.value || null })}>
+                <Prop label="Project">
+                  <Select aria-label="Project" value={g.projectId ?? ""} onChange={(e) => up({ projectId: e.target.value || null })}>
                     <option value="">—</option>
                     {s.projects.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -652,12 +687,11 @@ function GoalPanel({ id, onClose }: { id: string; onClose: () => void }) {
                       </option>
                     ))}
                   </Select>
-                </>
+                </Prop>
               )}
               {g.metric === "collection" && (
-                <>
-                  <span>Collection</span>
-                  <Select className="select" value={g.collectionId ?? ""} onChange={(e) => up({ collectionId: e.target.value || null })}>
+                <Prop label="Collection">
+                  <Select aria-label="Collection" value={g.collectionId ?? ""} onChange={(e) => up({ collectionId: e.target.value || null })}>
                     <option value="">—</option>
                     {s.collections.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -665,58 +699,66 @@ function GoalPanel({ id, onClose }: { id: string; onClose: () => void }) {
                       </option>
                     ))}
                   </Select>
-                </>
+                </Prop>
               )}
               {g.metric !== "tasks" && (
-                <>
-                  <span>Target</span>
-                  <input className="input" type="number" value={g.target} onChange={(e) => up({ target: Number(e.target.value) })} />
-                </>
+                <Prop label="Target">
+                  <Num label="Target" value={g.target} onChange={(v) => up({ target: v ?? 0 })} />
+                </Prop>
               )}
-              <span>Starting value</span>
-              <input className="input" type="number" value={g.start} onChange={(e) => up({ start: Number(e.target.value) })} />
-              <span>Unit</span>
-              <input className="input" value={g.unit} onChange={(e) => up({ unit: e.target.value })} />
-              <span>Deadline</span>
-              <input className="input" type="date" value={g.deadline ?? ""} onChange={(e) => up({ deadline: e.target.value || null })} />
-              <span>Pinned</span>
-              <Check square checked={g.pinned} label="Pinned to Today" onChange={() => up({ pinned: !g.pinned })} />
+              <Prop label="Starting value">
+                <Num label="Starting value" value={g.start} onChange={(v) => up({ start: v ?? 0 })} />
+              </Prop>
+              <Prop label="Unit">
+                <Txt label="Unit" value={g.unit} onChange={(v) => up({ unit: v })} />
+              </Prop>
+              <Prop label="Deadline">
+                <DateField label="Deadline" value={g.deadline} onChange={(v) => up({ deadline: v })} />
+              </Prop>
+              <Prop label="Pinned">
+                <Check square checked={g.pinned} label="Pinned to Today" onChange={() => up({ pinned: !g.pinned })} />
+              </Prop>
             </>
           )}
-        </div>
+        </Props>
         {g.metric === "manual" && !someday && (
-          <section>
-            <div className="label" style={{ marginBottom: 6 }}>
-              Log a value
-            </div>
-            <form
-              className="row"
+          <Section title="Log a value">
+            <HStack
+              as="form"
+              gap={2}
+              vAlign="center"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (val === "") return;
-                A.logGoal(g.id, Number(val));
-                setVal("");
+                if (val == null) return;
+                A.logGoal(g.id, val);
+                setVal(null);
               }}
             >
-              <input className="input" type="number" value={val} onChange={(e) => setVal(e.target.value)} placeholder={`Current ${g.unit || "value"}`} />
-              <button className="btn">Log</button>
-            </form>
+              <StackItem size="fill">
+                <NumberInput label="Value" isLabelHidden size="sm" width="100%" value={val} onChange={setVal} placeholder={`Current ${g.unit || "value"}`} />
+              </StackItem>
+              <Button size="sm" type="submit" label="Log" />
+            </HStack>
             {[...g.log].reverse().slice(0, 6).map((l) => (
-              <div key={l.date} className="row callout muted" style={{ minHeight: 26 }}>
-                <span className="faint" style={{ width: 90 }}>
-                  {formatDateDMY(l.date)}
-                </span>
-                {g.unit === "$" ? `$${money(l.value)}` : `${l.value} ${g.unit}`}
-              </div>
+              <HStack key={l.date} gap={2} vAlign="center">
+                <StackItem style={{ width: 90, flex: "none" }}>
+                  <Text type="supporting" hasTabularNumbers>{formatDateDMY(l.date)}</Text>
+                </StackItem>
+                <Text type="supporting">{fmt(l.value)}</Text>
+              </HStack>
             ))}
-          </section>
+          </Section>
         )}
-      </div>
+      </Body>
     </>
   );
 }
 
 /* ---------------------------------------------------------------- transaction */
+
+const BigAmount = ({ amount, sign }: { amount: number; sign: "+" | "−" }) => (
+  <Heading level={2} type="display-2" color={sign === "+" ? "accent" : "primary"}>{`${sign}$${money(amount, 2)}`}</Heading>
+);
 
 function TxPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const live = useLive();
@@ -728,66 +770,39 @@ function TxPanel({ id, onClose }: { id: string; onClose: () => void }) {
     return (
       <>
         <Head kind="Expense" onClose={onClose}>
-          <button className="icon-btn" onClick={() => (A.archive("expenses", local.id, "Expense archived"), onClose())} aria-label="Archive expense">
-            <Archive size={18} />
-          </button>
+          <IconButton label="Archive expense" tooltip="Archive" variant="ghost" icon={<Archive />} onClick={() => (A.archive("expenses", local.id, "Expense archived"), onClose())} />
         </Head>
-        <div className="insp-body">
-          <span className="display-l">
-            −<span className="unit">$</span>
-            {money(local.amount, 2)}
-          </span>
-          <div className="prop-grid">
-            <span>Description</span>
-            <span>{local.description}</span>
-            <span>Date</span>
-            <span>{formatDateDMY(local.date)}</span>
-            <span>Category</span>
-            <span>{local.category}</span>
-            <span>Scope</span>
-            <span>{local.scope === "business" ? "Business" : "Personal"}</span>
-            <span>Recurring</span>
-            <span>{local.recurring ? "Monthly, auto-created on the 1st" : "No"}</span>
-          </div>
-        </div>
+        <Body>
+          <BigAmount amount={local.amount} sign="−" />
+          <MetadataList>
+            <MetadataListItem label="Description">{local.description}</MetadataListItem>
+            <MetadataListItem label="Date">{formatDateDMY(local.date)}</MetadataListItem>
+            <MetadataListItem label="Category">{local.category}</MetadataListItem>
+            <MetadataListItem label="Scope">{local.scope === "business" ? "Business" : "Personal"}</MetadataListItem>
+            <MetadataListItem label="Recurring">{local.recurring ? "Monthly, auto-created on the 1st" : "No"}</MetadataListItem>
+          </MetadataList>
+        </Body>
       </>
     );
+  const tx = t!;
   return (
     <>
       <Head kind="Transaction" onClose={onClose} />
-      <div className="insp-body">
-        <span className="display-l" style={{ color: t!.amount >= 0 ? "var(--success-ink)" : undefined }}>
-          {t!.amount < 0 ? "−" : "+"}
-          <span className="unit">$</span>
-          {money(Math.abs(t!.amount), 2)}
-        </span>
-        <div className="prop-grid">
-          <span>Description</span>
-          <span>{t!.description}</span>
-          <span>Date</span>
-          <span>{formatDateDMY(t!.date)}</span>
-          <span>Category</span>
-          <span>{t!.category}</span>
-          <span>Source</span>
-          <span style={{ textTransform: "capitalize" }}>{t!.source ?? "manual"}</span>
-          {t!.originalCurrency && (
-            <>
-              <span>Charged</span>
-              <span>
-                {money(t!.originalAmount ?? 0, 0)} {t!.originalCurrency.toUpperCase()} · rate {t!.exchangeRate}
-              </span>
-            </>
-          )}
-          <span>Payer</span>
-          <span className="truncate">{t!.payerEmail ?? "—"}</span>
-          <span>Student</span>
-          <span>
-            <StudentLink txId={t!.id} studentId={t!.studentId} />
-          </span>
-        </div>
-        <p className="caption faint">Stripe records are read-only here. They update automatically from the webhook.</p>
-      </div>
+      <Body>
+        <BigAmount amount={Math.abs(tx.amount)} sign={tx.amount < 0 ? "−" : "+"} />
+        <MetadataList>
+          <MetadataListItem label="Description">{tx.description}</MetadataListItem>
+          <MetadataListItem label="Date">{formatDateDMY(tx.date)}</MetadataListItem>
+          <MetadataListItem label="Category">{tx.category}</MetadataListItem>
+          <MetadataListItem label="Source">{(tx.source ?? "manual").replace(/^./, (c) => c.toUpperCase())}</MetadataListItem>
+          {tx.originalCurrency ? <MetadataListItem label="Charged">{`${money(tx.originalAmount ?? 0, 0)} ${tx.originalCurrency.toUpperCase()} · rate ${tx.exchangeRate}`}</MetadataListItem> : null}
+          <MetadataListItem label="Payer">{tx.payerEmail ?? "—"}</MetadataListItem>
+          <MetadataListItem label="Student">
+            <StudentLink txId={tx.id} studentId={tx.studentId} />
+          </MetadataListItem>
+        </MetadataList>
+        <Text type="supporting">Stripe records are read-only here. They update automatically from the webhook.</Text>
+      </Body>
     </>
   );
 }
-

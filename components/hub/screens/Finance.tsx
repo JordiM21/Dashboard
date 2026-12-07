@@ -207,7 +207,7 @@ export default function Finance() {
   );
 }
 
-function Stat({ label, value, foot, delta, tooltip, tone }: { label: string; value: ReactNode; foot?: ReactNode; delta?: { value: string; up: boolean } | null; tooltip?: string; tone?: "warning" }) {
+export function Stat({ label, value, foot, delta, tooltip, tone }: { label: string; value: ReactNode; foot?: ReactNode; delta?: { value: string; up: boolean } | null; tooltip?: string; tone?: "warning" }) {
   return (
     <Card padding={5} variant={tone === "warning" ? "orange" : "default"}>
       <VStack gap={1.5}>
