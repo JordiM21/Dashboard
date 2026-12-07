@@ -3,13 +3,18 @@
 /** Task row (§7) with the signature completion moment (§9.1). */
 import { useRef, useState, type CSSProperties } from "react";
 import { motion, useMotionValue, useTransform } from "motion/react";
-import { DotsSixVertical, CalendarBlank, Archive, Hourglass, ListChecks, Repeat, CheckCircle } from "@phosphor-icons/react";
+import { DotsSixVertical, CalendarBlank, Archive, Hourglass, ListChecks, Repeat, CheckCircle, Circle } from "@phosphor-icons/react";
 import { useHub } from "@/lib/hub/store";
 import * as A from "@/lib/hub/actions";
 import { taskXp } from "@/lib/hub/game";
 import { addDays, relDay, today, weekStart } from "@/lib/hub/util";
 import type { Area, Project, Task } from "@/lib/hub/types";
-import { AreaDot, Check, useCoarse, useLongPress, useMenu } from "./ui";
+import { Check, useCoarse, useLongPress, useMenu } from "./ui";
+import { HStack } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { sfx } from "@/lib/hub/sound";
 import { toast } from "@/lib/hub/fx";
 import { useShell } from "./Shell";
@@ -91,8 +96,10 @@ export default function TaskRow({ t, selected, showProject = true, draggable, co
   };
 
   const row = (
-    <div
+    <HStack
       className="task-row"
+      gap={2}
+      vAlign="center"
       data-done={done}
       data-selected={selected || rec?.id === t.id}
       onContextMenu={(e) => openMenu(e, t)}
@@ -102,52 +109,45 @@ export default function TaskRow({ t, selected, showProject = true, draggable, co
       style={{ "--tc": taskColor(s, t), ...(compact ? { minHeight: 36 } : {}) } as CSSProperties}
     >
       {draggable && (
-        <span className="grip" aria-hidden>
+        <Text className="grip" aria-hidden color="secondary">
           <DotsSixVertical size={14} />
-        </span>
+        </Text>
       )}
       <Check checked={done} priority={t.priority} label={`Complete ${t.title}`} onChange={toggle} />
-      <button className="t-title truncate" onClick={() => inspect({ kind: "task", id: t.id })}>
+      <button className="t-title" onClick={() => inspect({ kind: "task", id: t.id })}>
         <motion.span animate={{ opacity: done ? 0.55 : 1 }} transition={{ duration: 0.12 }}>
-          {t.title}
+          <Text maxLines={1} hasStrikethrough={done} color={done ? "secondary" : "primary"} hasTruncateTooltip={false}>
+            {t.title}
+          </Text>
         </motion.span>
       </button>
-      <span className="t-actions">
-        <button className="icon-btn" style={{ width: 26, height: 26 }} title="Do today" aria-label="Do today" onClick={() => A.updateTask(t.id, { scheduled: today(), status: t.status === "inbox" ? "next" : t.status })}>
-          <CalendarBlank size={15} />
-        </button>
-        <button className="icon-btn" style={{ width: 26, height: 26 }} title="Archive" aria-label="Archive" onClick={() => A.archive("tasks", t.id, "Task archived")}>
-          <Archive size={15} />
-        </button>
-      </span>
-      {t.status === "waiting" && (
-        <span className="chip warning" title={t.followUp ? `Follow up ${relDay(t.followUp)}` : undefined}>
-          <Hourglass size={12} /> {t.waitingOn || "Waiting"}
-        </span>
-      )}
+      <HStack className="t-actions" gap={0.5}>
+        <IconButton label="Do today" tooltip="Do today" size="sm" variant="ghost" icon={<CalendarBlank />} onClick={() => A.updateTask(t.id, { scheduled: today(), status: t.status === "inbox" ? "next" : t.status })} />
+        <IconButton label="Archive" tooltip="Archive" size="sm" variant="ghost" icon={<Archive />} onClick={() => A.archive("tasks", t.id, "Task archived")} />
+      </HStack>
+      {t.status === "waiting" && <Badge variant="warning" icon={<Hourglass />} label={t.waitingOn || "Waiting"} />}
       {t.checklist.length > 0 && (
-        <span className="caption faint row" style={{ gap: 3 }}>
-          <ListChecks size={14} />
-          {t.checklist.filter((c) => c.done).length}/{t.checklist.length}
-        </span>
+        <HStack className="t-meta" gap={0.5} vAlign="center">
+          <Icon icon={ListChecks} size="xsm" color="secondary" />
+          <Text type="supporting" hasTabularNumbers>{`${t.checklist.filter((c) => c.done).length}/${t.checklist.length}`}</Text>
+        </HStack>
       )}
-      {t.recurrence && <Repeat size={14} className="faint" aria-label="Repeats" />}
+      {t.recurrence && <Icon className="t-meta" icon={Repeat} size="xsm" color="secondary" label="Repeats" />}
       {project && (
-        <span className="caption muted truncate" style={{ maxWidth: 160 }}>
-          <span className="dot" style={{ "--c": projectColor(project), marginRight: 4 } as CSSProperties} /> {project.title}
-        </span>
+        <HStack className="t-meta" gap={1} vAlign="center" maxWidth={160}>
+          <Circle weight="fill" size={8} color={projectColor(project)} />
+          <Text type="supporting" maxLines={1}>{project.title}</Text>
+        </HStack>
       )}
       {date && (
-        <span className="caption" style={{ color: overdue ? "var(--danger-ink)" : "var(--text-2)" }}>
+        <Text type="supporting" size="xsm" color={overdue ? "inherit" : "secondary"} className={overdue ? "t-overdue" : undefined} hasTabularNumbers>
           {relDay(date)}
-        </span>
+        </Text>
       )}
-      {t.estimate ? <span className="caption faint">{t.estimate}m</span> : null}
-      {xp > 0 && <span className="xp-ghost">+{xp}</span>}
-      <span style={{ "--c": area?.color } as CSSProperties}>
-        <AreaDot area={area} />
-      </span>
-    </div>
+      {t.estimate ? <Text className="t-meta" type="supporting">{`${t.estimate}m`}</Text> : null}
+      {xp > 0 && <Text className="t-meta" type="supporting" weight="semibold">{`+${xp}`}</Text>}
+      <Circle weight="fill" size={8} color={area?.color} aria-label={area?.name} />
+    </HStack>
   );
 
   if (!coarse || t.status === "done") return row;

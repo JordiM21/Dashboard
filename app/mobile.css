@@ -125,7 +125,7 @@ button, a, [role="checkbox"], summary, .task-row { touch-action: manipulation; }
 .menu { max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
 @media (hover: none) { .cover-btn { opacity: 1; } }
 @media (max-width: 767px) {
-  .task-row .caption.muted.truncate, .task-row .xp-ghost, .task-row .caption.faint, .task-row svg.faint { display: none; }
+  .task-row .t-meta { display: none; }
   .task-row { min-height: 48px; }
   .list-group-head { padding-top: 4px; }
   .kpi-row .display-l { font-size: 24px; }

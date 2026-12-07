@@ -3,8 +3,14 @@
 /** Work-layer primitives (Design Guide §7). */
 import { Children, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Button } from "@astryxdesign/core/Button";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Avatar as AstryxAvatar } from "@astryxdesign/core/Avatar";
 import {
-  BookOpen, Books, CalendarHeart, CaretDown, Check as CheckIcon, Folder, GameController, Gift, GraduationCap, Heart, House, MapPin, Target, User, Star, Briefcase, Airplane, Barbell, MusicNotes, Camera, Code, Plant, PawPrint,
+  BookOpen, Books, Circle, CalendarHeart, CaretDown, Check as CheckIcon, Folder, GameController, Gift, GraduationCap, Heart, House, MapPin, Target, User, Star, Briefcase, Airplane, Barbell, MusicNotes, Camera, Code, Plant, PawPrint,
   Lightning, Rocket, Trophy, Coffee, Brain, Palette, Leaf, Sun, Moon, Car, Bicycle, ShoppingCart, Wallet, PiggyBank, ChartLine, Megaphone, ChatCircle, Envelope, Calendar, Clock, FilmSlate, Television, Headphones, Book, Pencil, Lightbulb, Flag, Sparkle, Globe, Mountains, Tree, Dog, Cat, Cake, Basketball, SoccerBall, Sword, Shield, Crown, Diamond, Key, Wrench, Hammer, PaintBrush, Flask, Atom, Laptop, DeviceMobile, Users, Baby, Bed, ForkKnife, Kanban, Note,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
@@ -34,33 +40,23 @@ export function Fade({ children, k, className, style }: { children: ReactNode; k
   );
 }
 
-export function Segmented<T extends string>({ value, onChange, options, size, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; count?: number }[]; size?: "sm"; label: string }) {
-  const id = useId();
+export function Segmented<T extends string>({ value, onChange, options, size, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; size?: "sm"; label: string }) {
   return (
-    <div className={`seg ${size === "sm" ? "seg-sm" : ""}`} role="group" aria-label={label}>
+    <SegmentedControl label={label} size={size ?? "md"} value={value} onChange={(v) => onChange(v as T)}>
       {options.map((o) => (
-        <button key={o.value} aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
-          {o.value === value && <motion.span layoutId={id} className="seg-pill" transition={spring.ui} />}
-          {o.label}
-          {o.count != null && <span className="count">{o.count}</span>}
-        </button>
+        <SegmentedControlItem key={o.value} value={o.value} label={o.count != null ? `${o.label} ${o.count}` : o.label} />
       ))}
-    </div>
+    </SegmentedControl>
   );
 }
 
 export function AreaDot({ area }: { area?: Area }) {
-  return <span className="dot" style={{ "--c": area?.color } as CSSProperties} title={area?.name} />;
+  return <Circle weight="fill" size={10} color={area?.color} aria-label={area?.name} style={{ flex: "none" }} />;
 }
 
 export function AreaChip({ area }: { area?: Area }) {
   if (!area) return null;
-  return (
-    <span className="chip chip-area" style={{ "--c": area.color } as CSSProperties}>
-      <span className="dot" style={{ "--c": area.color } as CSSProperties} />
-      {area.name}
-    </span>
-  );
+  return <Badge label={area.name} icon={<AreaDot area={area} />} />;
 }
 
 export function Check({ checked, onChange, priority, square, label }: { checked: boolean; onChange: (e: React.MouseEvent) => void; priority?: number; square?: boolean; label: string }) {
@@ -73,13 +69,8 @@ export function Check({ checked, onChange, priority, square, label }: { checked:
   );
 }
 
-export function Progress({ value, kind, thin, label }: { value: number; kind?: "xp" | "epic"; thin?: boolean; label?: string }) {
-  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
-  return (
-    <div className={`progress ${kind ?? ""} ${thin ? "thin" : ""}`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
-      <i style={{ width: `${pct}%` }} />
-    </div>
-  );
+export function Progress({ value, kind, label }: { value: number; kind?: "xp" | "epic"; thin?: boolean; label?: string }) {
+  return <ProgressBar label={label ?? "Progress"} isLabelHidden value={Math.max(0, Math.min(1, value)) * 100} variant={kind === "xp" ? "success" : "accent"} />;
 }
 
 /** Animated count-up, only on the first mount of a session (§9.10). */
@@ -131,22 +122,11 @@ export function Kpi({ label, children, delta, hint, foot }: { label: string; chi
 }
 
 export function Empty({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
-  return (
-    <div className="empty">
-      <Pip state="idle" size={56} />
-      <span>{text}</span>
-      {action && (
-        <button className="btn btn-sm" onClick={onAction}>
-          {action}
-        </button>
-      )}
-    </div>
-  );
+  return <EmptyState title={text} icon={<Pip state="idle" size={56} />} actions={action ? <Button label={action} size="sm" onClick={onAction} /> : undefined} />;
 }
 
 export function Avatar({ name, src, size }: { name: string; src?: string; size?: "lg" }) {
-  const initials = name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-  return <span className={`avatar ${size === "lg" ? "avatar-lg" : ""}`}>{src ? <img src={src} alt="" width={56} height={56} loading="lazy" /> : initials}</span>;
+  return <AstryxAvatar name={name} src={src} size={size === "lg" ? "lg" : "md"} />;
 }
 
 /* ---------------------------------------------------------------- companion */

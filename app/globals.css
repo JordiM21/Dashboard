@@ -709,3 +709,9 @@ img { display: block; max-width: 100%; }
   .dock { background: transparent; }
   .toolbar { height: auto; min-height: var(--toolbar-h); padding-block: var(--spacing-2); background: color-mix(in srgb, var(--color-background-surface) 82%, transparent); border-color: var(--color-border); }
 }
+
+@layer legacy {
+  .task-row .t-overdue { color: var(--color-text-error); }
+  .task-row { gap: var(--spacing-2); border-radius: var(--radius-element); }
+  .task-row .t-actions { background: linear-gradient(90deg, transparent, var(--bg-raised) var(--spacing-4)); }
+}
