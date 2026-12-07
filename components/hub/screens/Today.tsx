@@ -42,6 +42,7 @@ export default function Today() {
   const areaObj = area === "all" ? undefined : s.areas.find((a) => a.id === area);
   const game = s.settings.game !== "off";
   const alerts = useAlerts();
+  const { mobile } = useShell();
 
   const focusOpen = useMemo(
     () => s.tasks.filter((t) => isFocus(t, t0) && match(t.areaId)).sort((a, b) => a.priority - b.priority || (a.due ?? "9").localeCompare(b.due ?? "9")),
@@ -54,7 +55,7 @@ export default function Today() {
         <Text type="supporting" hasTabularNumbers>{formatDateDMY(t0)}</Text>
       </Toolbar>
       <Fade>
-        <VStack gap={6} padding={8} maxWidth={1280} className="today">
+        <VStack gap={mobile ? 4 : 6} padding={mobile ? 4 : 8} maxWidth={1280}>
           <VStack gap={1}>
             <Heading level={1} type="display-2">
               {greeting()}, {s.settings.ownerName}
@@ -71,12 +72,12 @@ export default function Today() {
             )}
           </VStack>
 
-          <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4} className="today-top">
+          <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4}>
             <NextUp focus={focusOpen} />
             {mrrGoal && boss ? <BossCard title={mrrGoal.title} p={boss} damage={weekDamage(live, s)} /> : areaObj ? <AreaCard areaId={areaObj.id} /> : null}
           </Grid>
 
-          <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4} className={alerts.length ? "today-mid" : undefined}>
+          <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4}>
             <Quests focus={focusOpen} />
             {alerts.length > 0 && <Alerts alerts={alerts} />}
           </Grid>
@@ -129,7 +130,7 @@ function NextUp({ focus }: { focus: Tasks }) {
   }
 
   return (
-    <Card variant="purple" padding={6} minHeight={220} className="today-hero">
+    <Card variant="purple" padding={6} minHeight={220}>
       <VStack gap={2} height="100%">
         <Text type="label" color="accent">
           {kicker}
