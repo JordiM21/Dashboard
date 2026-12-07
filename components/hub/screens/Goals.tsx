@@ -2,8 +2,8 @@
 
 /** Goals (§5.4, §10): the pinned boss is the focal point; other goals as smaller bosses by horizon; Someday plans as folders. */
 import { useMemo, useState, type CSSProperties } from "react";
-import Link from "next/link";
-import { Lightning, Plus, CalendarCheck, Folder, Skull } from "@phosphor-icons/react";
+import NextLink from "next/link";
+import { Lightning, Plus, CalendarCheck, Skull } from "@phosphor-icons/react";
 import { useHub } from "@/lib/hub/store";
 import { useLive } from "@/lib/hub/live";
 import * as A from "@/lib/hub/actions";
@@ -14,29 +14,44 @@ import type { Goal, Horizon } from "@/lib/hub/types";
 import { Toolbar, useArea, useShell } from "../Shell";
 import { BossCard } from "./Today";
 import { BossHp } from "../game";
-import { Fade, Progress, Sheet, AreaDot, IconByName } from "../ui";
+import { Fade, Progress, AreaDot, IconByName } from "../ui";
 import { coverCss } from "../Customize";
+import { Stat } from "./Finance";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 
+/** A small bar chart: one rounded pill per value, the latest highlighted. */
 export function PillBars({ data, fmt, kind, hiLast = true }: { data: { label: string; value: number }[]; fmt: (n: number) => string; kind?: "xp"; hiLast?: boolean }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
-    <div className="pillbars">
+    <HStack className="pillbars" role="img" aria-label={data.map((d) => `${d.label} ${fmt(d.value)}`).join(", ")}>
       {data.map((d, i) => (
-        <div key={d.label + i} className={`pillbar ${kind ?? ""}`} data-hi={hiLast && i === data.length - 1}>
-          <span className="bubble">{fmt(d.value)}</span>
+        <VStack key={d.label + i} className={`pillbar ${kind ?? ""}`} data-hi={hiLast && i === data.length - 1}>
+          <Text className="bubble" type="supporting" size="xsm" hasTabularNumbers>{fmt(d.value)}</Text>
           <i style={{ height: `${Math.max(6, (d.value / max) * 100)}%` }} />
-          <span className="lbl">{d.label}</span>
-        </div>
+          <Text className="lbl" type="supporting" size="xsm">{d.label}</Text>
+        </VStack>
       ))}
-    </div>
+    </HStack>
   );
 }
+
+const HORIZON_TITLE = { week: "This week", quarter: "This quarter", year: "This year" } as const;
 
 export default function Goals() {
   const s = useHub();
   const live = useLive();
   const { match } = useArea();
-  const { inspect } = useShell();
+  const { inspect, mobile } = useShell();
   const [monthly, setMonthly] = useState(false);
   const game = s.settings.game !== "off";
   const goals = s.goals.filter((g) => !g.archivedAt && match(g.areaId));
@@ -45,108 +60,100 @@ export default function Goals() {
   const hist = useMemo(() => mrrHistory(live, s), [live, s]);
   const reviewedThisWeek = s.reviews.some((r) => r.week === weekStart() || r.doneAt >= weekStart());
   const create = (horizon: Horizon) => inspect({ kind: "goal", id: A.addGoal({ title: horizon === "someday" ? "New plan" : "New goal", areaId: s.ui.area === "all" ? "let" : s.ui.area, horizon }).id });
+  const SectionHead = ({ title, add, onAdd }: { title: string; add: string; onAdd: () => void }) => (
+    <HStack gap={2} vAlign="center">
+      <Text type="label" color="secondary">{title}</Text>
+      <StackItem size="fill">{null}</StackItem>
+      <Button size="sm" variant="ghost" icon={<Plus />} label={add} onClick={onAdd} />
+    </HStack>
+  );
 
   return (
     <>
       <Toolbar title="Goals">
-        <Link href="/character" className="btn btn-sm btn-ghost">
-          Character sheet
-        </Link>
+        <Button size="sm" variant="ghost" label="Character sheet" href="/character" as={NextLink} />
       </Toolbar>
-      <Fade className="canvas">
-        <header className="page-head">
-          <div>
-            <h1 className="display-xl">Goals</h1>
-            <p className="callout muted" style={{ maxWidth: 720 }}>
-              Numbers to hit by a date. Projects get you there.
-            </p>
-          </div>
-          <span className="spacer" />
-          <button className="btn" onClick={() => setMonthly(true)}>
-            <CalendarCheck size={16} /> Monthly review
-          </button>
-          <Link href="/goals/review" className="btn btn-primary">
-            <Lightning size={16} weight="fill" /> {reviewedThisWeek ? "Review again" : "Weekly review"}
-            {game && !reviewedThisWeek && <span className="xp-chip" style={{ height: 20 }}>+{XP.review}</span>}
-          </Link>
-        </header>
+      <Fade>
+        <VStack gap={mobile ? 5 : 8} padding={mobile ? 4 : 8} maxWidth={1280}>
+          <HStack gap={2} vAlign="end" wrap="wrap">
+            <StackItem size="fill">
+              <VStack gap={1}>
+                <Heading level={1} type="display-1">Goals</Heading>
+                <Text color="secondary">Numbers to hit by a date. Projects get you there.</Text>
+              </VStack>
+            </StackItem>
+            <Button variant="secondary" icon={<CalendarCheck />} label="Monthly review" onClick={() => setMonthly(true)} />
+            <Button
+              variant="primary"
+              icon={<Lightning weight="fill" />}
+              label={reviewedThisWeek ? "Review again" : "Weekly review"}
+              endContent={game && !reviewedThisWeek ? <Badge variant="success" label={`+${XP.review}`} /> : undefined}
+              href="/goals/review"
+              as={NextLink}
+            />
+          </HStack>
 
-        {boss && bossP && (
-          <div className="bento" style={{ marginBottom: 32 }}>
-            <div className="span-8">
+          {boss && bossP && (
+            <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4} className="goals-hero">
               <BossCard title={boss.title} p={bossP} damage={boss.metric === "mrr" ? weekDamage(live, s) : 0} large />
-            </div>
-            <section className="card span-4">
-              <div className="card-head">
-                <span className="headline">MRR, last 6 months</span>
-              </div>
-              <PillBars data={hist.map((h) => ({ label: monthName(h.month), value: h.value }))} fmt={(n) => `$${money(n)}`} />
-              <p className="caption muted" style={{ margin: "10px 0 0" }}>
-                {payingStudents(live, s).length} paying students · {newPaying(live, s, monthKey()).length} new this month
-              </p>
-            </section>
-          </div>
-        )}
+              <Card padding={5}>
+                <VStack gap={3}>
+                  <Heading level={3}>MRR, last 6 months</Heading>
+                  <PillBars data={hist.map((h) => ({ label: monthName(h.month), value: h.value }))} fmt={(n) => `$${money(n)}`} />
+                  <Text type="supporting">{`${payingStudents(live, s).length} paying students · ${newPaying(live, s, monthKey()).length} new this month`}</Text>
+                </VStack>
+              </Card>
+            </Grid>
+          )}
 
-        {(["week", "quarter", "year"] as const).map((h) => {
-          const list = goals.filter((g) => g.horizon === h && g.id !== boss?.id);
-          return (
-            <section key={h} style={{ marginBottom: 28 }}>
-              <div className="row" style={{ marginBottom: 10 }}>
-                <span className="label">{h === "week" ? "This week" : h === "quarter" ? "This quarter" : "This year"}</span>
-                <span className="spacer" />
-                <button className="btn btn-sm btn-ghost" onClick={() => create(h)}>
-                  <Plus size={14} /> Goal
-                </button>
-              </div>
-              {list.length === 0 ? (
-                <p className="callout faint" style={{ margin: 0 }}>No {h} goals.</p>
-              ) : (
-                <div className="grid-cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", paddingTop: 0 }}>
-                  {list.map((g) => (
-                    <MiniBoss key={g.id} g={g} onOpen={() => inspect({ kind: "goal", id: g.id })} />
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })}
+          {(["week", "quarter", "year"] as const).map((h) => {
+            const list = goals.filter((g) => g.horizon === h && g.id !== boss?.id);
+            return (
+              <VStack as="section" key={h} gap={3}>
+                <SectionHead title={HORIZON_TITLE[h]} add="Goal" onAdd={() => create(h)} />
+                {list.length === 0 ? (
+                  <Text type="supporting">{`No ${h} goals.`}</Text>
+                ) : (
+                  <Grid columns={{ minWidth: 280, repeat: "fill" }} gap={4}>
+                    {list.map((g) => (
+                      <MiniBoss key={g.id} g={g} onOpen={() => inspect({ kind: "goal", id: g.id })} />
+                    ))}
+                  </Grid>
+                )}
+              </VStack>
+            );
+          })}
 
-        <section>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <span className="label">Someday · plans</span>
-            <span className="spacer" />
-            <button className="btn btn-sm btn-ghost" onClick={() => create("someday")}>
-              <Plus size={14} /> Plan
-            </button>
-          </div>
-          <div className="grid-cards">
-            {goals
-              .filter((g) => g.horizon === "someday")
-              .map((g) => {
-                const a = s.areas.find((x) => x.id === g.areaId);
-                return (
-                  <button key={g.id} className="folder" style={{ "--c": a?.color } as CSSProperties} onClick={() => inspect({ kind: "goal", id: g.id })}>
-                    {g.cover && <div className="card-cover" style={{ background: coverCss(g.cover) }} />}
-                    <div className="row">
-                      <span className="folder-icon">
-                        <IconByName name={g.icon ?? "Folder"} weight="duotone" />
-                      </span>
-                      <span className="caption muted">{a?.name}</span>
-                    </div>
-                    <span className="headline">{g.title}</span>
-                    <span className="callout muted">
-                      {g.timeframe || "No timeframe"}
-                      {g.budget ? ` · $${money(g.budget)}` : ""}
-                    </span>
-                    <span className="row" style={{ marginTop: "auto" }}>
-                      <span className="chip">{(g.planStatus ?? "idea")[0].toUpperCase() + (g.planStatus ?? "idea").slice(1)}</span>
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
-        </section>
+          <VStack as="section" gap={3}>
+            <SectionHead title="Someday · plans" add="Plan" onAdd={() => create("someday")} />
+            <Grid columns={{ minWidth: 220, repeat: "fill" }} gap={4}>
+              {goals
+                .filter((g) => g.horizon === "someday")
+                .map((g) => {
+                  const a = s.areas.find((x) => x.id === g.areaId);
+                  const st = g.planStatus ?? "idea";
+                  return (
+                    <ClickableCard key={g.id} label={g.title} padding={4} className="plan-card" style={{ "--c": a?.color } as CSSProperties} onClick={() => inspect({ kind: "goal", id: g.id })}>
+                      <VStack gap={2}>
+                        {g.cover && <figure className="card-cover" style={{ background: coverCss(g.cover) }} aria-hidden />}
+                        <HStack gap={2} vAlign="center">
+                          <HStack className="folder-icon" style={{ color: a?.color }}>
+                            <IconByName name={g.icon ?? "Folder"} weight="duotone" />
+                          </HStack>
+                          <Text type="supporting">{a?.name ?? ""}</Text>
+                        </HStack>
+                        <Heading level={3}>{g.title}</Heading>
+                        <Text type="supporting">{`${g.timeframe || "No timeframe"}${g.budget ? ` · $${money(g.budget)}` : ""}`}</Text>
+                        <HStack>
+                          <Badge variant={st === "booked" || st === "done" ? "success" : st === "saving" ? "warning" : "neutral"} label={st[0].toUpperCase() + st.slice(1)} />
+                        </HStack>
+                      </VStack>
+                    </ClickableCard>
+                  );
+                })}
+            </Grid>
+          </VStack>
+        </VStack>
       </Fade>
       <MonthlySheet open={monthly} onClose={() => setMonthly(false)} />
     </>
@@ -161,24 +168,32 @@ function MiniBoss({ g, onOpen }: { g: Goal; onOpen: () => void }) {
   const game = s.settings.game !== "off";
   const fmt = (n: number) => (g.unit === "$" ? `$${money(n)}` : `${money(n)}`);
   return (
-    <button className="card hoverable edge col" style={{ "--edge": a?.color, textAlign: "left", gap: 10 } as CSSProperties} onClick={onOpen}>
-      <div className="row">
-        {g.icon ? <span style={{ color: a?.color, display: "inline-flex" }}><IconByName name={g.icon} size={16} weight="duotone" /></span> : <AreaDot area={a} />}
-        <span className="caption muted">{a?.name}</span>
-        <span className="spacer" />
-        {p.defeated ? <span className="chip success">Defeated</span> : game && <Skull size={16} weight="duotone" style={{ color: "var(--epic)" }} />}
-      </div>
-      <span className="headline">{g.title}</span>
-      {g.description && <span className="caption muted" style={{ marginTop: -6 }}>{g.description}</span>}
-      <div className="kpi-row">
-        <span className="display-m">{fmt(p.value)}</span>
-        <span className="callout muted">
-          / {fmt(p.target)} {g.unit !== "$" ? g.unit : ""}
-        </span>
-      </div>
-      {game ? <BossHp pct={p.pct} /> : <Progress value={p.pct} />}
-      <span className="caption muted">{p.pace ?? (p.defeated ? "Done." : "No deadline")}</span>
-    </button>
+    <ClickableCard label={g.title} padding={5} className="goal-card" style={{ "--edge": a?.color } as CSSProperties} onClick={onOpen}>
+      <VStack gap={2}>
+        <HStack gap={2} vAlign="center">
+          {g.icon ? (
+            <HStack style={{ color: a?.color }}>
+              <IconByName name={g.icon} size={16} weight="duotone" />
+            </HStack>
+          ) : (
+            <AreaDot area={a} />
+          )}
+          <Text type="supporting">{a?.name ?? ""}</Text>
+          <StackItem size="fill">{null}</StackItem>
+          {p.defeated ? <Badge variant="success" label="Defeated" /> : game && <Icon icon={Skull} size="sm" color="purple" />}
+        </HStack>
+        <VStack gap={0.5}>
+          <Heading level={3}>{g.title}</Heading>
+          {g.description && <Text type="supporting" maxLines={2}>{g.description}</Text>}
+        </VStack>
+        <HStack gap={1} vAlign="end">
+          <Heading level={4} type="display-3">{fmt(p.value)}</Heading>
+          <Text color="secondary">{`/ ${fmt(p.target)} ${g.unit !== "$" ? g.unit : ""}`}</Text>
+        </HStack>
+        {game ? <BossHp pct={p.pct} /> : <Progress value={p.pct} />}
+        <Text type="supporting">{p.pace ?? (p.defeated ? "Done." : "No deadline")}</Text>
+      </VStack>
+    </ClickableCard>
   );
 }
 
@@ -192,49 +207,33 @@ function MonthlySheet({ open, onClose }: { open: boolean; onClose: () => void })
   const inS = newPaying(live, s, month);
   const out = live.students.filter((x) => s.studentMeta[x.id]?.churnedAt?.startsWith(month));
   const tasksByArea = s.areas.map((a) => ({ a, n: s.tasks.filter((t) => t.areaId === a.id && t.completedAt?.startsWith(month)).length }));
+  const big = (v: string) => <Heading level={4} type="display-3">{v}</Heading>;
   return (
-    <Sheet open={open} onClose={onClose} wide label="Monthly review">
-      <h2 className="title">
-        Monthly review · {monthName(month)} {month.slice(0, 4)}
-      </h2>
-      <div className="bento" style={{ gap: 12 }}>
-        <div className="tile span-3 kpi">
-          <span className="callout muted">Revenue</span>
-          <span className="display-m">${money(net.income)}</span>
-        </div>
-        <div className="tile span-3 kpi">
-          <span className="callout muted">Net (business)</span>
-          <span className="display-m">${money(net.net)}</span>
-        </div>
-        <div className="tile span-3 kpi">
-          <span className="callout muted">Students in</span>
-          <span className="display-m">+{inS.length}</span>
-        </div>
-        <div className="tile span-3 kpi">
-          <span className="callout muted">Students out</span>
-          <span className="display-m">−{out.length}</span>
-        </div>
-        <div className="tile span-12">
-          <div className="label" style={{ marginBottom: 8 }}>Tasks done by area</div>
-          {tasksByArea.map(({ a, n }) => (
-            <div key={a.id} className="row callout" style={{ minHeight: 24 }}>
-              <AreaDot area={a} /> <span className="grow">{a.name}</span> <b>{n}</b>
-            </div>
-          ))}
-        </div>
-      </div>
-      <label className="field">
-        <span>Reflection</span>
-        <textarea className="textarea" value={text} onChange={(e) => setText(e.target.value)} placeholder="What worked, what didn’t, what changes next month?" />
-      </label>
-      <div className="row">
-        <span className="caption muted">{existing ? "Saved — edit and save again." : "Three months in a row unlocks Bookkeeper."}</span>
-        <span className="spacer" />
-        <button className="btn btn-primary" onClick={() => (A.saveMonthly(month, text), onClose())}>
-          Save review
-        </button>
-      </div>
-    </Sheet>
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} purpose="form" width={640}>
+      <DialogHeader title={`Monthly review · ${monthName(month)} ${month.slice(0, 4)}`} onOpenChange={(o) => !o && onClose()} />
+      <VStack gap={4} padding={5}>
+        <Grid columns={{ minWidth: 120, max: 4, repeat: "fit" }} gap={3}>
+          <Stat label="Revenue" value={big(`$${money(net.income)}`)} />
+          <Stat label="Net (business)" value={big(`$${money(net.net)}`)} />
+          <Stat label="Students in" value={big(`+${inS.length}`)} />
+          <Stat label="Students out" value={big(`−${out.length}`)} />
+        </Grid>
+        <VStack gap={1}>
+          <Text type="label" color="secondary">Tasks done by area</Text>
+          <List density="compact" aria-label="Tasks done by area">
+            {tasksByArea.map(({ a, n }) => (
+              <ListItem key={a.id} itemKey={a.id} startContent={<AreaDot area={a} />} label={a.name} endContent={<Text weight="semibold" hasTabularNumbers>{String(n)}</Text>} />
+            ))}
+          </List>
+        </VStack>
+        <TextArea label="Reflection" rows={4} width="100%" value={text} onChange={setText} placeholder="What worked, what didn’t, what changes next month?" />
+        <HStack gap={2} vAlign="center">
+          <StackItem size="fill">
+            <Text type="supporting">{existing ? "Saved — edit and save again." : "Three months in a row unlocks Bookkeeper."}</Text>
+          </StackItem>
+          <Button variant="primary" label="Save review" onClick={() => (A.saveMonthly(month, text), onClose())} />
+        </HStack>
+      </VStack>
+    </Dialog>
   );
 }
-

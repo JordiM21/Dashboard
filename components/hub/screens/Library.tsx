@@ -21,6 +21,17 @@ import { Toolbar, useArea, useShell } from "../Shell";
 import { Empty, Fade, Segmented, AreaDot, IconByName, useDropdown, type MenuItem } from "../ui";
 import { IconPicker, Popover, coverCss } from "../Customize";
 import { CollectionView, NewCollection } from "./Collections";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { TextInput } from "@astryxdesign/core/TextInput";
 
 /** What's open: the root (null), an Area's notes, a file folder, or a collection. */
 type Open = null | `area:${string}` | `res:${string}` | `col:${string}`;
@@ -47,7 +58,7 @@ async function upload(files: FileList | File[], folderId: string | null): Promis
   if (await api("/api/resources/files", { method: "POST", body: fd })) toast(`Uploaded ${n}`);
 }
 
-const fileIcon = (f: ResourceFile) => (f.mimeType.startsWith("image") ? <ImageIcon size={16} /> : f.mimeType.startsWith("video") ? <FileVideo size={16} /> : f.mimeType === "application/pdf" ? <FilePdf size={16} /> : <FileText size={16} />);
+const fileIcon = (f: ResourceFile) => (f.mimeType.startsWith("image") ? ImageIcon : f.mimeType.startsWith("video") ? FileVideo : f.mimeType === "application/pdf" ? FilePdf : FileText);
 
 type Card = { key: string; name: string; kind: string; count: number; updated: string; icon: string; color?: string; cover?: string; onIcon: (v: string) => void; onColor: (v: string) => void; menu: MenuItem[] };
 
@@ -55,7 +66,7 @@ export default function Library() {
   const s = useHub();
   const live = useLive();
   const { match, area, areas } = useArea();
-  const { inspect } = useShell();
+  const { inspect, mobile } = useShell();
   const drop = useDropdown();
   const [q, setQ] = useState("");
   const [tag, setTag] = useState<string | null>(null);
@@ -175,37 +186,41 @@ export default function Library() {
   const tagHits = tq ? tagCounts.filter(([t]) => t.toLowerCase().includes(tq)) : tagCounts.slice(0, 8);
   const tagPicker = (
     <>
-      <button ref={tagBtn} className="btn" style={tag ? { background: "var(--accent-soft)", color: "var(--accent)", borderColor: "transparent" } : undefined} onClick={() => setTagOpen(!tagOpen)} aria-expanded={tagOpen}>
-        <Hash size={14} /> {tag ?? "Tags"}
-      </button>
+      <Button ref={tagBtn} variant={tag ? "secondary" : "ghost"} icon={<Hash />} label={tag ?? "Tags"} aria-expanded={tagOpen} onClick={() => setTagOpen(!tagOpen)} />
       <Popover anchor={tagBtn.current} open={tagOpen} onClose={() => setTagOpen(false)} width={280}>
-        <div className="row sb-search" style={{ margin: "2px 2px 8px" }}>
-          <MagnifyingGlass size={14} />
-          <input ref={(el) => { if (el && tagOpen && !el.dataset.f) (el.dataset.f = "1"), requestAnimationFrame(() => el.focus()); }} className="input-bare callout" placeholder="Search tags" value={tagQ} onChange={(e) => setTagQ(e.target.value)} />
-        </div>
-        {tag && (
-          <button className="menu-item" onClick={() => (setTag(null), setTagOpen(false))}>
-            <X size={14} /> Clear #{tag}
-          </button>
-        )}
-        <div className="label" style={{ padding: "6px 8px" }}>{tq ? `Matches · ${tagHits.length}` : "Most used"}</div>
-        {tagHits.map(([t, count]) => (
-          <div key={t} className="row" style={{ gap: 2 }}>
-            <button className="menu-item grow" aria-pressed={tag === t} style={tag === t ? { color: "var(--accent)" } : undefined} onClick={() => (setTag(t), setTagOpen(false), setTagQ(""))}>
-              <span className="grow truncate" style={{ textAlign: "left" }}>#{t}</span>
-              <span className="caption faint">{count}</span>
-            </button>
-            <button className="icon-btn" aria-label={`Rename tag ${t}`} title="Rename everywhere" onClick={() => rename("Rename tag", t, (v) => retag(t, v))}>
-              <PencilSimple size={14} />
-            </button>
-            <button className="icon-btn" aria-label={`Remove tag ${t}`} title="Remove from everything" onClick={() => confirm(`Remove the tag “${t}” from every note, item and file?`) && retag(t, null)}>
-              <Trash size={14} />
-            </button>
-          </div>
-        ))}
-        {tagHits.length === 0 && <p className="caption muted" style={{ padding: "4px 8px 8px", margin: 0 }}>{tq ? `No tag “${tagQ.trim()}” yet. Add it from a note’s or item’s panel.` : "No tags yet. Add them from a note’s or item’s panel."}</p>}
+        <VStack gap={1}>
+          <TextInput label="Search tags" isLabelHidden size="sm" width="100%" startIcon="search" placeholder="Search tags" hasAutoFocus value={tagQ} onChange={setTagQ} />
+          {tag && <Button size="sm" variant="ghost" icon={<X />} label={`Clear #${tag}`} onClick={() => (setTag(null), setTagOpen(false))} />}
+          <Text type="label" color="secondary">{tq ? `Matches · ${tagHits.length}` : "Most used"}</Text>
+          <List density="compact" aria-label="Tags">
+            {tagHits.map(([t, count]) => (
+              <ListItem
+                key={t}
+                itemKey={t}
+                isSelected={tag === t}
+                onClick={() => (setTag(t), setTagOpen(false), setTagQ(""))}
+                label={`#${t}`}
+                endContent={
+                  <HStack gap={0.5} vAlign="center">
+                    <Text type="supporting" size="xsm" hasTabularNumbers>{String(count)}</Text>
+                    <IconButton size="sm" variant="ghost" label={`Rename tag ${t}`} tooltip="Rename everywhere" icon={<PencilSimple />} onClick={(e) => (e.stopPropagation(), rename("Rename tag", t, (v) => retag(t, v)))} />
+                    <IconButton size="sm" variant="ghost" label={`Remove tag ${t}`} tooltip="Remove from everything" icon={<Trash />} onClick={(e) => (e.stopPropagation(), confirm(`Remove the tag “${t}” from every note, item and file?`) && retag(t, null))} />
+                  </HStack>
+                }
+              />
+            ))}
+          </List>
+          {tagHits.length === 0 && <Text type="supporting">{tq ? `No tag “${tagQ.trim()}” yet. Add it from a note’s or item’s panel.` : "No tags yet. Add them from a note’s or item’s panel."}</Text>}
+        </VStack>
       </Popover>
     </>
+  );
+
+  const Tags = ({ tags }: { tags?: string[] }) => <>{(tags ?? []).slice(0, 3).map((t) => <Badge key={t} label={`#${t}`} />)}</>;
+  const When = ({ iso }: { iso?: string }) => (
+    <StackItem className="t-meta" style={{ width: "calc(var(--spacing-12) * 1.75)", flex: "none", textAlign: "end" }}>
+      <Text type="supporting" size="xsm" hasTabularNumbers>{iso ? formatDateDMY(iso) : ""}</Text>
+    </StackItem>
   );
 
   const NoteRow = ({ id }: { id: string }) => {
@@ -213,53 +228,53 @@ export default function Library() {
     const a = s.areas.find((y) => y.id === x.areaId);
     const project = s.projects.find((p) => p.id === x.projectId);
     return (
-      <button className="task-row" style={{ width: "100%" }} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", "note:" + x.id)} onClick={() => inspect({ kind: "note", id: x.id })}>
-        {x.pinned ? <PushPin size={16} weight="fill" style={{ color: "var(--accent)" }} /> : <span style={{ color: x.icon ? a?.color : "var(--text-3)", display: "inline-flex" }}><IconByName name={x.icon ?? "Note"} size={16} weight={x.icon ? "duotone" : "regular"} /></span>}
-        <span className="grow col" style={{ gap: 0, minWidth: 0, textAlign: "left" }}>
-          <span className="truncate" style={{ fontWeight: 500 }}>
-            {x.title}
-          </span>
-          <span className="caption muted truncate">{x.body.replace(/[#>*_\n-]+/g, " ").slice(0, 120) || "Empty"}</span>
-        </span>
-        {x.link && (
-          <a className="icon-btn" href={x.link} target={x.link.startsWith("obsidian:") ? undefined : "_blank"} rel="noreferrer" onClick={(e) => e.stopPropagation()} title={x.link.startsWith("obsidian:") ? "Open in Obsidian" : "Open link"}>
-            <ArrowSquareOut size={16} />
-          </a>
+      <HStack as="button" className="task-row lib-row" gap={2} vAlign="center" draggable onDragStart={(e: DragEvent) => e.dataTransfer.setData("text/plain", "note:" + x.id)} onClick={() => inspect({ kind: "note", id: x.id })}>
+        {x.pinned ? (
+          <Icon icon={PushPin} size="sm" color="accent" />
+        ) : (
+          <HStack style={{ color: x.icon ? a?.color : "var(--color-text-secondary)" }}>
+            <IconByName name={x.icon ?? "Note"} size={16} weight={x.icon ? "duotone" : "regular"} />
+          </HStack>
         )}
-        {project && <span className="caption muted truncate" style={{ maxWidth: 140 }}>{project.title}</span>}
-        {(x.tags ?? []).slice(0, 3).map((t) => (
-          <span key={t} className="chip">
-            #{t}
-          </span>
-        ))}
-        <span className="chip">{x.type}</span>
-        <span className="caption faint" style={{ width: 80, textAlign: "right" }}>
-          {formatDateDMY(x.updatedAt)}
-        </span>
+        <StackItem size="fill">
+          <VStack gap={0}>
+            <Text weight="medium" maxLines={1}>{x.title}</Text>
+            <Text type="supporting" maxLines={1}>{x.body.replace(/[#>*_\n-]+/g, " ").slice(0, 120) || "Empty"}</Text>
+          </VStack>
+        </StackItem>
+        {x.link && <IconButton size="sm" variant="ghost" label={x.link.startsWith("obsidian:") ? "Open in Obsidian" : "Open link"} icon={<ArrowSquareOut />} onClick={(e) => (e.stopPropagation(), window.open(x.link!, x.link!.startsWith("obsidian:") ? "_self" : "_blank", "noreferrer"))} />}
+        {project && (
+          <StackItem className="t-meta" style={{ maxWidth: "calc(var(--spacing-12) * 3)" }}>
+            <Text type="supporting" maxLines={1}>{project.title}</Text>
+          </StackItem>
+        )}
+        <HStack className="t-meta" gap={1}>
+          <Tags tags={x.tags} />
+          <Badge label={x.type} />
+        </HStack>
+        <When iso={x.updatedAt} />
         <AreaDot area={a} />
-      </button>
+      </HStack>
     );
   };
 
   const FileRow = ({ f }: { f: ResourceFile }) => (
-    <div className="task-row" draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", "file:" + f.id)}>
-      <span className="faint" style={{ display: "inline-flex" }}>
-        {fileIcon(f)}
-      </span>
-      <a className="grow truncate" href={`/api/resources/files/${f.id}/content`} target="_blank" rel="noreferrer">
-        {f.title}
-      </a>
-      {f.tags.slice(0, 3).map((t) => (
-        <span key={t} className="chip">
-          #{t}
-        </span>
-      ))}
-      <span className="caption faint" style={{ width: 80, textAlign: "right" }}>
-        {f.createdAt ? formatDateDMY(f.createdAt) : ""}
-      </span>
-      <button
-        className="icon-btn"
-        aria-label={`More for ${f.title}`}
+    <HStack className="task-row lib-row" gap={2} vAlign="center" draggable onDragStart={(e: DragEvent) => e.dataTransfer.setData("text/plain", "file:" + f.id)}>
+      <Icon icon={fileIcon(f)} size="sm" color="secondary" />
+      <StackItem size="fill">
+        <Link href={`/api/resources/files/${f.id}/content`} target="_blank" rel="noreferrer">
+          {f.title}
+        </Link>
+      </StackItem>
+      <HStack className="t-meta" gap={1}>
+        <Tags tags={f.tags} />
+      </HStack>
+      <When iso={f.createdAt} />
+      <IconButton
+        size="sm"
+        variant="ghost"
+        label={`More for ${f.title}`}
+        icon={<DotsThree />}
         onClick={(e) =>
           drop(e, [
             { label: "Rename", onClick: () => rename("Rename file", f.title, (title) => api(`/api/resources/files/${f.id}`, json("PATCH", { title }))) },
@@ -275,10 +290,21 @@ export default function Library() {
             { label: "Delete", danger: true, onClick: () => confirm(`Delete “${f.title}” for good?`) && api(`/api/resources/files/${f.id}`, { method: "DELETE" }) },
           ])
         }
-      >
-        <DotsThree size={18} />
-      </button>
-    </div>
+      />
+    </HStack>
+  );
+
+  /** A card of rows with a label on top: pinned notes, search hits, loose files. */
+  const RowCard = ({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) => (
+    <Card padding={2}>
+      <VStack gap={0}>
+        <HStack gap={1.5} vAlign="center" padding={2}>
+          {icon}
+          <Text type="label" color="secondary">{label}</Text>
+        </HStack>
+        {children}
+      </VStack>
+    </Card>
   );
 
   const folderCard = (f: ResourceFolder): Card => {
@@ -356,50 +382,48 @@ export default function Library() {
     const cards = sorted(raw);
     const keys = cards.map((c) => c.key);
     return (
-      <div className="grid-cards" style={{ marginBottom: 20 }}>
+      <Grid columns={{ minWidth: 200, repeat: "fill" }} gap={4} className="lib-grid">
         {cards.map((c) => (
-          <div
+          <VStack
             key={c.key}
             role="button"
             tabIndex={0}
+            gap={1.5}
             className="folder"
-            style={{ cursor: "pointer", "--c": c.color, ...(over === c.key ? { boxShadow: "0 0 0 2px var(--accent)" } : {}) } as CSSProperties}
+            data-over={over === c.key}
+            style={{ "--c": c.color } as CSSProperties}
             onClick={() => setOpen(c.key as Open)}
-            onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setOpen(c.key as Open)}
+            onKeyDown={(e: React.KeyboardEvent) => e.key === "Enter" && e.target === e.currentTarget && setOpen(c.key as Open)}
             draggable
-            onDragStart={(e) => e.dataTransfer.setData("text/plain", "card:" + c.key)}
+            onDragStart={(e: DragEvent) => e.dataTransfer.setData("text/plain", "card:" + c.key)}
             {...target(c.key, keys)}
           >
-            {c.cover && <div className="card-cover" style={{ background: coverCss(c.cover) }} />}
-            <span style={{ alignSelf: "flex-start" }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            {c.cover && <figure className="card-cover" style={{ background: coverCss(c.cover) }} aria-hidden />}
+            <HStack onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
               <IconPicker icon={c.icon} color={c.color} size={34} onIcon={c.onIcon} onColor={c.onColor} label={`Icon and colour for ${c.name}`} />
-            </span>
-            <span className="headline truncate">{c.name}</span>
-            <span className="caption muted truncate">{c.kind}</span>
-            <span className="count">{c.count}</span>
-            <button className="icon-btn" style={{ position: "absolute", top: 8, right: 8 }} aria-label={`More for ${c.name}`} onClick={(e) => drop(e, c.menu)}>
-              <DotsThree size={18} />
-            </button>
-          </div>
+            </HStack>
+            <Heading level={3} maxLines={1}>{c.name}</Heading>
+            <Text type="supporting" maxLines={1}>{c.kind}</Text>
+            <Text className="count" hasTabularNumbers>{String(c.count)}</Text>
+            <IconButton className="folder-more" size="sm" variant="ghost" label={`More for ${c.name}`} icon={<DotsThree />} onClick={(e) => (e.stopPropagation(), drop(e, c.menu))} />
+          </VStack>
         ))}
-      </div>
+      </Grid>
     );
   };
   /** One kind of thing per section, so it's clear where to look. Drag-reordering stays within a section. */
   const section = (label: string, hint: string, cards: Card[], add: { label: string; onClick: () => void }, extra?: ReactNode) => (
-    <section style={{ marginBottom: 28 }}>
-      <div className="row" style={{ marginBottom: 6, gap: 10 }}>
-        <span className="headline">{label}</span>
-        <span className="caption faint">{cards.length}</span>
-        <span className="caption muted truncate">{hint}</span>
-        <span className="spacer" />
-        <button className="btn btn-sm btn-ghost" onClick={add.onClick}>
-          <Plus size={14} /> {add.label}
-        </button>
-      </div>
+    <VStack as="section" gap={3}>
+      <HStack gap={2} vAlign="center">
+        <Heading level={2}>{label}</Heading>
+        <Badge label={String(cards.length)} />
+        <Text type="supporting" maxLines={1}>{hint}</Text>
+        <StackItem size="fill">{null}</StackItem>
+        <Button size="sm" variant="ghost" icon={<Plus />} label={add.label} onClick={add.onClick} />
+      </HStack>
       {cards.length > 0 && cardGrid(cards)}
       {extra}
-    </section>
+    </VStack>
   );
 
   const title = open?.startsWith("area:") ? s.areas.find((a) => a.id === open.slice(5))?.name : live.folders.find((f) => f.id === resId)?.name;
@@ -412,97 +436,77 @@ export default function Library() {
   return (
     <>
       <Toolbar title="Library">
-        <div className="row sb-search" style={{ width: 260, margin: 0 }}>
-          <MagnifyingGlass size={14} />
-          <input className="input-bare callout" placeholder="Search notes, files, collections" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
+        <TextInput label="Search the library" isLabelHidden size="sm" width={260} startIcon="search" placeholder="Search notes, files, collections" value={q} onChange={setQ} />
         {tagPicker}
-        <button className="btn" onClick={addMenu}>
-          <Plus size={14} /> Add
-        </button>
+        <Button icon={<Plus />} label="Add" onClick={addMenu} />
       </Toolbar>
-      <Fade className="canvas" k={open ?? (hits ? "q" : "root")}>
-        <div style={{ minHeight: "70vh" }} {...(col || open?.startsWith("area:") ? {} : target(resId ? "res:" + resId : "res:root"))}>
+      <Fade k={open ?? (hits ? "q" : "root")}>
+        <VStack gap={mobile ? 5 : 6} padding={mobile ? 4 : 8} maxWidth={1280} minHeight="70vh" {...(col || open?.startsWith("area:") ? {} : target(resId ? "res:" + resId : "res:root"))}>
           {hits ? (
             <>
-              <h1 className="display-xl" style={{ marginBottom: 20 }}>
-                {[q && `“${q}”`, tag && `#${tag}`].filter(Boolean).join(" · ")}
-              </h1>
-              <div className="card" style={{ padding: 8, marginBottom: 16 }}>
-                <div className="label" style={{ padding: 8 }}>Notes · {hits.notes.length}</div>
+              <Heading level={1} type="display-1">{[q && `“${q}”`, tag && `#${tag}`].filter(Boolean).join(" · ")}</Heading>
+              <RowCard label={`Notes · ${hits.notes.length}`}>
                 {hits.notes.map((x) => (
                   <NoteRow key={x.id} id={x.id} />
                 ))}
-              </div>
-              <div className="card" style={{ padding: 8, marginBottom: 16 }}>
-                <div className="label" style={{ padding: 8 }}>Collection items · {hits.items.length}</div>
+              </RowCard>
+              <RowCard label={`Collection items · ${hits.items.length}`}>
                 {hits.items.map((i) => (
-                  <button key={i.id} className="task-row" style={{ width: "100%" }} onClick={() => inspect({ kind: "item", id: i.id })}>
-                    <span className="grow truncate" style={{ textAlign: "left" }}>
-                      {i.title}
-                    </span>
-                    {(i.tags ?? []).slice(0, 3).map((t) => (
-                      <span key={t} className="chip">
-                        #{t}
-                      </span>
-                    ))}
-                    <span className="caption muted">{s.collections.find((c) => c.id === i.collectionId)?.name}</span>
-                  </button>
+                  <HStack as="button" key={i.id} className="task-row lib-row" gap={2} vAlign="center" onClick={() => inspect({ kind: "item", id: i.id })}>
+                    <StackItem size="fill">
+                      <Text maxLines={1}>{i.title}</Text>
+                    </StackItem>
+                    <Tags tags={i.tags} />
+                    <Text type="supporting">{s.collections.find((c) => c.id === i.collectionId)?.name ?? ""}</Text>
+                  </HStack>
                 ))}
-              </div>
-              <div className="card" style={{ padding: 8 }}>
-                <div className="label" style={{ padding: 8 }}>Files · {hits.files.length}</div>
+              </RowCard>
+              <RowCard label={`Files · ${hits.files.length}`}>
                 {hits.files.map((f) => (
                   <FileRow key={f.id} f={f} />
                 ))}
-              </div>
+              </RowCard>
             </>
           ) : col ? (
             <CollectionView c={col} onBack={() => setOpen(null)} />
           ) : open ? (
             <>
-              <div className="row head-row" style={{ marginBottom: 20 }}>
-                <button className="icon-btn" aria-label="Back" onClick={() => setOpen(resId && parent ? `res:${parent}` : null)}>
-                  <ArrowLeft size={18} />
-                </button>
-                <h1 className="display-xl">{title}</h1>
-                <span className="spacer" />
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <IconButton label="Back" variant="ghost" icon={<ArrowLeft />} onClick={() => setOpen(resId && parent ? `res:${parent}` : null)} />
+                <Heading level={1} type="display-1">{title ?? ""}</Heading>
+                <StackItem size="fill">{null}</StackItem>
                 {open.startsWith("area:") ? (
                   <>
                     <Segmented label="Type" size="sm" value={type} onChange={setType} options={[{ value: "all", label: "All" }, { value: "doc", label: "Docs" }, { value: "plan", label: "Plans" }, { value: "meeting", label: "Meetings" }, { value: "reference", label: "Reference" }]} />
-                    <button className="btn" onClick={newNote}>
-                      <Plus size={14} /> Note
-                    </button>
+                    <Button icon={<Plus />} label="Note" onClick={newNote} />
                   </>
                 ) : (
                   <>
-                    <button className="btn" onClick={newFolder}>
-                      <FolderPlus size={14} /> Folder
-                    </button>
-                    <button className="btn" onClick={pick}>
-                      <UploadSimple size={14} /> Upload
-                    </button>
+                    <Button variant="secondary" icon={<FolderPlus />} label="Folder" onClick={newFolder} />
+                    <Button icon={<UploadSimple />} label="Upload" onClick={pick} />
                   </>
                 )}
-              </div>
+              </HStack>
               {resId && cardGrid(folders.filter((f) => f.parentId === resId).map(folderCard))}
-              <div className="card" style={{ padding: 8 }}>
-                {inArea.map((x) => (
-                  <NoteRow key={x.id} id={x.id} />
-                ))}
-                {resId && files.map((f) => <FileRow key={f.id} f={f} />)}
-                {inArea.length === 0 && (!resId || files.length === 0) && <Empty text={resId ? "Empty folder. Drop files here to upload." : "No notes here yet."} action={resId ? "Upload" : "New note"} onAction={resId ? pick : newNote} />}
-              </div>
+              <Card padding={2}>
+                <VStack gap={0}>
+                  {inArea.map((x) => (
+                    <NoteRow key={x.id} id={x.id} />
+                  ))}
+                  {resId && files.map((f) => <FileRow key={f.id} f={f} />)}
+                  {inArea.length === 0 && (!resId || files.length === 0) && <Empty text={resId ? "Empty folder. Drop files here to upload." : "No notes here yet."} action={resId ? "Upload" : "New note"} onAction={resId ? pick : newNote} />}
+                </VStack>
+              </Card>
             </>
           ) : (
             <>
-              <header className="page-head">
-                <div>
-                  <h1 className="display-xl">Library</h1>
-                  <p className="callout muted" style={{ maxWidth: 720 }}>
-                    Notes, collections and files. Drop a file anywhere to upload, drag cards to reorder.
-                  </p>
-                </div>
+              <HStack gap={3} vAlign="end" wrap="wrap">
+                <StackItem size="fill">
+                  <VStack gap={1}>
+                    <Heading level={1} type="display-1">Library</Heading>
+                    <Text color="secondary">Notes, collections and files. Drop a file anywhere to upload, drag cards to reorder.</Text>
+                  </VStack>
+                </StackItem>
                 <Segmented
                   label="Sort"
                   size="sm"
@@ -510,17 +514,13 @@ export default function Library() {
                   onChange={(librarySort) => A.setSettings({ librarySort })}
                   options={[{ value: "manual", label: "Manual" }, { value: "name", label: "Name" }, { value: "updated", label: "Updated" }, { value: "count", label: "Items" }]}
                 />
-              </header>
+              </HStack>
               {pinned.length > 0 && (
-                <div className="card" style={{ padding: 8, marginBottom: 28 }}>
-                  <div className="label" style={{ padding: 8 }}>
-                    <PushPin size={12} weight="fill" style={{ color: "var(--accent)", verticalAlign: -1, marginRight: 6 }} />
-                    Pinned · {pinned.length}
-                  </div>
+                <RowCard label={`Pinned · ${pinned.length}`} icon={<Icon icon={PushPin} size="xsm" color="accent" />}>
                   {pinned.map((x) => (
                     <NoteRow key={x.id} id={x.id} />
                   ))}
-                </div>
+                </RowCard>
               )}
               {section("Notes", "One notebook per area", rootCards.filter((c) => c.key.startsWith("area:")), { label: "Note", onClick: newNote })}
               {section("Collections", "Lists with your own fields", rootCards.filter((c) => c.key.startsWith("col:")), { label: "Collection", onClick: () => setCreating(true) })}
@@ -530,17 +530,16 @@ export default function Library() {
                 rootCards.filter((c) => c.key.startsWith("res:")),
                 { label: "Folder", onClick: newFolder },
                 files.length > 0 && (
-                  <div className="card" style={{ padding: 8 }}>
-                    <div className="label" style={{ padding: 8 }}>Loose files · {files.length}</div>
+                  <RowCard label={`Loose files · ${files.length}`}>
                     {files.map((f) => (
                       <FileRow key={f.id} f={f} />
                     ))}
-                  </div>
+                  </RowCard>
                 )
               )}
             </>
           )}
-        </div>
+        </VStack>
       </Fade>
       <NewCollection open={creating} onClose={() => setCreating(false)} onCreated={(id) => setOpen(`col:${id}`)} />
       <NewCollection open={!!editing} onClose={() => setEditCol(null)} edit={editing} />

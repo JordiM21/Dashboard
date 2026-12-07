@@ -732,3 +732,19 @@ img { display: block; max-width: 100%; }
 .note-src { min-height: calc(var(--spacing-12) * 6); font-family: var(--font-family-code); font-size: var(--font-size-sm); }
 .input-bare[data-done="true"] { color: var(--color-text-secondary); text-decoration: line-through; }
 .insp-body textarea.input-bare { resize: none; }
+
+/* Goals on Astryx */
+.pillbars.pillbars { align-items: flex-end; gap: var(--spacing-2); height: calc(var(--spacing-12) * 3.5); padding-top: var(--spacing-7); }
+.pillbar.pillbar { align-items: center; justify-content: flex-end; gap: var(--spacing-1-5); }
+.pillbar .bubble { color: var(--color-background-card); background: var(--color-text-primary); }
+.goal-card { border-left: 4px solid var(--edge, var(--color-border)); }
+.plan-card .card-cover { margin: calc(var(--spacing-4) * -1) calc(var(--spacing-4) * -1) 0; height: calc(var(--spacing-12) * 1.6); border-radius: var(--radius-container) var(--radius-container) 0 0; }
+.plan-card .folder-icon { flex: none; }
+
+/* Library on Astryx */
+.folder[data-over="true"] { box-shadow: 0 0 0 2px var(--color-accent); }
+.folder { cursor: pointer; }
+.folder .folder-more { position: absolute; top: var(--spacing-2); right: var(--spacing-2); }
+.folder .count { margin-top: auto; align-self: flex-end; font-family: var(--font-family-heading); font-size: var(--font-size-2xl); color: var(--color-text-secondary); }
+.lib-row { width: 100%; text-align: start; }
+.menu { background: var(--color-background-popover); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: var(--color-border); }
