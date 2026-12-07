@@ -1,7 +1,7 @@
 "use client";
 
 /** Finance (§5.6, §6): the KPI row is the focal point; ledger as list + detail; business by default. */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { CaretDown, Plus, X, ArrowDownLeft, ArrowUpRight, CheckSquare } from "@phosphor-icons/react";
 import { useHub } from "@/lib/hub/store";
 import { useLive } from "@/lib/hub/live";
@@ -12,7 +12,25 @@ import { authFetch } from "@/lib/firebase/authFetch";
 import { toast } from "@/lib/hub/fx";
 import { Toolbar, useShell } from "../Shell";
 import { PillBars } from "./Goals";
-import { Select, Empty, Fade, Kpi, Money, Segmented, Sheet, useDropdown, Check } from "../ui";
+import { Select, Fade, Money, useDropdown } from "../ui";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Link } from "@astryxdesign/core/Link";
+import { InfoTip } from "@astryxdesign/core/InfoTip";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Table } from "@astryxdesign/core/Table";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Switch } from "@astryxdesign/core/Switch";
 
 export default function Finance() {
   const s = useHub();
@@ -56,150 +74,154 @@ export default function Finance() {
 
   const delta = (a: number, b: number) => (b ? { value: `${a >= b ? "+" : "−"}${Math.abs(Math.round(((a - b) / Math.abs(b)) * 100))}%`, up: a >= b } : null);
 
+  const clear = () => (setMonth(""), setType("all"), setStudent(""));
+  const catRows = cats.slice(0, 8).map(([c, v]) => ({ id: c, category: c, now: v.now, last: v.last }));
+
   return (
     <>
       <Toolbar areas={false} title="Finance">
-        <button className="btn" onClick={() => setAdding(true)}>
-          <Plus size={14} /> Expense
-        </button>
+        <Button label="Expense" icon={<Plus />} onClick={() => setAdding(true)} />
       </Toolbar>
-      <Fade className="canvas">
-        <section className="card" style={{ padding: 28, marginBottom: 16 }} aria-label="Key numbers">
-          <div className="bento" style={{ gap: 28 }}>
-            <div className="span-3">
-              <Kpi label="MRR" hint="Sum of active students' monthly price" foot={<span className="caption muted">${money(1500 - m)} to the $1,500 goal</span>}>
-                <Money value={m} id="fin-mrr" />
-              </Kpi>
-            </div>
-            <div className="span-3">
-              <Kpi label={`Net · ${monthName(cur)}`} delta={delta(net.net, prevNet.net)} foot={<span className="caption muted">${money(net.income)} in · ${money(net.expense)} out</span>}>
-                <Money value={net.net} id="fin-net" />
-              </Kpi>
-            </div>
-            <div className="span-3">
-              <Kpi label="Overdue receivables" foot={<span className="caption muted">{rec.length} student{rec.length === 1 ? "" : "s"} to chase today</span>}>
-                <Money value={recSum} id="fin-rec" />
-              </Kpi>
-            </div>
-            <div className="span-3">
-              <Kpi
-                label="Cost per enrolled student"
-                foot={
-                  <span className="caption muted row" style={{ gap: 4 }}>
-                    Ad spend $
-                    <input className="input-bare caption" style={{ width: 56, borderBottom: "1px dashed var(--line-strong)" }} type="number" value={Math.round(spend)} onChange={(e) => A.setAdSpend(cur, Number(e.target.value))} aria-label="Ad spend this month" />÷ {newPaying(live, s, cur).length} new
-                  </span>
-                }
-              >
-                {cps == null ? <span className="display-l faint">—</span> : <Money value={cps} id="fin-cps" />}
-              </Kpi>
-            </div>
-          </div>
-        </section>
+      <Fade>
+        <VStack gap={mobile ? 4 : 6} padding={mobile ? 4 : 8} maxWidth={1280}>
+          <Grid columns={{ minWidth: 180, max: 4, repeat: "fit" }} gap={4}>
+            <Stat label="MRR" tooltip="Sum of active students' monthly price" value={<Money value={m} id="fin-mrr" />} foot={`$${money(1500 - m)} to the $1,500 goal`} />
+            <Stat label={`Net · ${monthName(cur)}`} value={<Money value={net.net} id="fin-net" />} delta={delta(net.net, prevNet.net)} foot={`$${money(net.income)} in · $${money(net.expense)} out`} />
+            <Stat label="Overdue receivables" value={<Money value={recSum} id="fin-rec" />} foot={`${rec.length} student${rec.length === 1 ? "" : "s"} to chase today`} tone={rec.length ? "warning" : undefined} />
+            <Stat
+              label="Cost per enrolled student"
+              value={cps == null ? <Heading level={2} type="display-2" color="disabled">—</Heading> : <Money value={cps} id="fin-cps" />}
+              foot={
+                <HStack gap={1} vAlign="center">
+                  <NumberInput label="Ad spend this month" isLabelHidden size="sm" width={110} units="$" value={Math.round(spend)} onChange={(v) => A.setAdSpend(cur, v)} />
+                  <Text type="supporting">÷ {newPaying(live, s, cur).length} new</Text>
+                </HStack>
+              }
+            />
+          </Grid>
 
-        <div className="row" style={{ marginBottom: 12, flexWrap: "wrap" }}>
-          <button className="filter-pill" data-active={!!month} onClick={(e) => drop(e, [{ label: "All months", onClick: () => setMonth("") }, ...[...months].reverse().map((mm) => ({ label: `${monthName(mm)} ${mm.slice(0, 4)}`, hint: month === mm ? "✓" : "", onClick: () => setMonth(mm) }))])}>
-            Month: <b>{month ? monthName(month) : "All"}</b> <CaretDown size={12} />
-          </button>
-          <button className="filter-pill" data-active={type !== "all"} onClick={(e) => drop(e, [{ label: "All", onClick: () => setType("all") }, { label: "Income", onClick: () => setType("in") }, { label: "Expenses", onClick: () => setType("out") }])}>
-            Type: <b>{type === "all" ? "All" : type === "in" ? "Income" : "Expenses"}</b> <CaretDown size={12} />
-          </button>
-          <button className="filter-pill" data-active={!!student} onClick={(e) => drop(e, [{ label: "Any student", onClick: () => setStudent("") }, ...live.students.map((x) => ({ label: x.name, onClick: () => setStudent(x.id) }))])}>
-            Student: <b>{live.students.find((x) => x.id === student)?.name ?? "Any"}</b> <CaretDown size={12} />
-          </button>
-          {activeFilters > 0 && (
-            <>
-              <span className="badge-count">{activeFilters}</span>
-              <button className="btn btn-sm btn-ghost" onClick={() => (setMonth(""), setType("all"), setStudent(""))}>
-                <X size={12} /> Clear
-              </button>
-            </>
-          )}
-          <span className="spacer" />
-          <span className="caption muted">{rows.length} entries</span>
-        </div>
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Button size="sm" variant={month ? "secondary" : "ghost"} label={`Month: ${month ? monthName(month) : "All"}`} endContent={<CaretDown />} onClick={(e) => drop(e, [{ label: "All months", onClick: () => setMonth("") }, ...[...months].reverse().map((mm) => ({ label: `${monthName(mm)} ${mm.slice(0, 4)}`, hint: month === mm ? "✓" : "", onClick: () => setMonth(mm) }))])} />
+            <Button size="sm" variant={type !== "all" ? "secondary" : "ghost"} label={`Type: ${type === "all" ? "All" : type === "in" ? "Income" : "Expenses"}`} endContent={<CaretDown />} onClick={(e) => drop(e, [{ label: "All", onClick: () => setType("all") }, { label: "Income", onClick: () => setType("in") }, { label: "Expenses", onClick: () => setType("out") }])} />
+            <Button size="sm" variant={student ? "secondary" : "ghost"} label={`Student: ${live.students.find((x) => x.id === student)?.name ?? "Any"}`} endContent={<CaretDown />} onClick={(e) => drop(e, [{ label: "Any student", onClick: () => setStudent("") }, ...live.students.map((x) => ({ label: x.name, onClick: () => setStudent(x.id) }))])} />
+            {activeFilters > 0 && <Button size="sm" variant="ghost" icon={<X />} label={`Clear ${activeFilters}`} onClick={clear} />}
+            <StackItem size="fill">{null}</StackItem>
+            <Text type="supporting">{rows.length} entries</Text>
+          </HStack>
 
-        <div className="list-detail" style={{ marginBottom: 16 }}>
-          <div className="card ld-list" role="listbox" aria-label="Ledger">
-            {rows.length === 0 && <Empty text="No entries match." />}
-            {rows.slice(0, 200).map((r) => (
-              <button key={r.id} className="ld-row" role="option" aria-selected={r.id === selected?.id} onClick={() => (mobile ? inspect({ kind: "tx", id: r.id }) : setSel(r.id))}>
-                <span className="avatar" style={{ width: 28, height: 28, color: r.amount > 0 ? "var(--success-ink)" : "var(--text-2)" }}>
-                  {r.amount > 0 ? <ArrowDownLeft size={14} /> : <ArrowUpRight size={14} />}
-                </span>
-                <span className="grow col" style={{ gap: 0, minWidth: 0 }}>
-                  <span className="truncate callout" style={{ fontWeight: 500 }}>
-                    {r.description}
-                  </span>
-                  <span className="caption muted">
-                    {formatDateDMY(r.date)} · {r.category}
-                  </span>
-                </span>
-                <span className="callout" style={{ fontWeight: 600, color: r.amount > 0 ? "var(--success-ink)" : undefined }}>
-                  {r.amount > 0 ? "+" : "−"}${money(Math.abs(r.amount), 2)}
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="card">{selected ? <Detail r={selected} /> : <Empty text="Select an entry." />}</div>
-        </div>
+          <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4}>
+            <Card padding={2}>
+              <VStack isScrollable height={460}>
+                {rows.length === 0 ? (
+                  <EmptyState isCompact title="No entries match." actions={<Button size="sm" label="Clear filters" onClick={clear} />} />
+                ) : (
+                  <List density="compact" aria-label="Ledger">
+                    {rows.slice(0, 200).map((r) => (
+                      <ListItem
+                        key={r.id}
+                        itemKey={r.id}
+                        isSelected={r.id === selected?.id}
+                        onClick={() => (mobile ? inspect({ kind: "tx", id: r.id }) : setSel(r.id))}
+                        startContent={<Icon icon={r.amount > 0 ? ArrowDownLeft : ArrowUpRight} color={r.amount > 0 ? "success" : "secondary"} size="sm" />}
+                        label={r.description}
+                        description={`${formatDateDMY(r.date)} · ${r.category}`}
+                        endContent={<Text weight="semibold" hasTabularNumbers color={r.amount > 0 ? "accent" : "primary"}>{`${r.amount > 0 ? "+" : "−"}$${money(Math.abs(r.amount), 2)}`}</Text>}
+                      />
+                    ))}
+                  </List>
+                )}
+              </VStack>
+            </Card>
+            {!mobile && <Card padding={6}>{selected ? <Detail r={selected} /> : <EmptyState isCompact title="Select an entry." />}</Card>}
+          </Grid>
 
-        <div className="bento">
-          <section className="card span-6" aria-label="Receivables">
-            <div className="card-head">
-              <span className="headline">Receivables</span>
-              <span className="chip">{rec.length}</span>
-            </div>
-            {rec.length === 0 && <span className="callout faint">Everyone is paid up.</span>}
-            {rec.map((r) => (
-              <div key={r.student.id} className="task-row">
-                <button className="grow" style={{ textAlign: "left" }} onClick={() => inspect({ kind: "student", id: r.student.id })}>
-                  <b>{r.student.name}</b> <span className="muted callout">· ${r.amount}</span>
-                </button>
-                <span className={`chip ${r.status === "late" ? "danger" : "warning"}`}>{r.days}d overdue</span>
-                <button className="btn btn-sm btn-ghost" onClick={() => A.addTask({ title: `Follow up with ${r.student.name}'s parent`, areaId: "let", priority: 1, due: today(), studentId: r.student.id, notes: `$${r.amount} · ${r.days} days overdue` })}>
-                  <CheckSquare size={14} /> Follow-up
-                </button>
-              </div>
-            ))}
-          </section>
-          <section className="card span-6" aria-label="Expenses by category">
-            <div className="card-head">
-              <span className="headline">Top expense categories</span>
-            </div>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th className="label">Category</th>
-                  <th className="label num">{monthName(cur)}</th>
-                  <th className="label num">{monthName(prevMonth(cur))}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cats.slice(0, 8).map(([c, v]) => (
-                  <tr key={c}>
-                    <td>{c}</td>
-                    <td className="num">${money(v.now, 2)}</td>
-                    <td className="num muted">
-                      ${money(v.last, 2)} {v.last > 0 && v.now > v.last * 1.1 && <span className="delta down">↑</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {cats.length === 0 && <span className="callout faint">No expenses this month or last.</span>}
-          </section>
-          <section className="card span-12" aria-label="Net by month">
-            <div className="card-head">
-              <span className="headline">Net by month</span>
-              <span className="caption muted">last 6 months</span>
-            </div>
-            <PillBars data={months.map((mm) => ({ label: monthName(mm), value: Math.max(0, monthNet(all, mm, scope).net) }))} fmt={(n) => `$${money(n)}`} />
-          </section>
-        </div>
+          <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4}>
+            <Card padding={5}>
+              <VStack gap={2}>
+                <HStack gap={2} vAlign="center">
+                  <Heading level={3}>Receivables</Heading>
+                  <Badge variant={rec.length ? "warning" : "neutral"} label={String(rec.length)} />
+                </HStack>
+                {rec.length === 0 ? (
+                  <EmptyState isCompact title="Everyone is paid up." />
+                ) : (
+                  <List density="compact" hasDividers edge="outset">
+                    {rec.map((r) => (
+                      <ListItem
+                        key={r.student.id}
+                        label={<Link onClick={() => inspect({ kind: "student", id: r.student.id })}>{r.student.name}</Link>}
+                        description={`$${r.amount}`}
+                        endContent={
+                          <HStack gap={2} vAlign="center">
+                            <Badge variant={r.status === "late" ? "error" : "warning"} label={`${r.days}d overdue`} />
+                            <Button size="sm" variant="ghost" icon={<CheckSquare />} label="Follow-up" onClick={() => A.addTask({ title: `Follow up with ${r.student.name}'s parent`, areaId: "let", priority: 1, due: today(), studentId: r.student.id, notes: `$${r.amount} · ${r.days} days overdue` })} />
+                          </HStack>
+                        }
+                      />
+                    ))}
+                  </List>
+                )}
+              </VStack>
+            </Card>
+            <Card padding={5}>
+              <VStack gap={2}>
+                <Heading level={3}>Top expense categories</Heading>
+                <Table
+                  data={catRows}
+                  idKey="id"
+                  density="compact"
+                  emptyState={<EmptyState isCompact title="No expenses this month or last." />}
+                  columns={[
+                    { key: "category", header: "Category" },
+                    { key: "now", header: monthName(cur), align: "end", renderCell: (r) => <Text hasTabularNumbers>{`$${money(r.now, 2)}`}</Text> },
+                    {
+                      key: "last",
+                      header: monthName(prevMonth(cur)),
+                      align: "end",
+                      renderCell: (r) => (
+                        <HStack gap={1} hAlign="end" vAlign="center">
+                          <Text color="secondary" hasTabularNumbers>{`$${money(r.last, 2)}`}</Text>
+                          {r.last > 0 && r.now > r.last * 1.1 && <Badge variant="error" label="↑" />}
+                        </HStack>
+                      ),
+                    },
+                  ]}
+                />
+              </VStack>
+            </Card>
+          </Grid>
+
+          <Card padding={5}>
+            <VStack gap={3}>
+              <HStack gap={2} vAlign="center">
+                <Heading level={3}>Net by month</Heading>
+                <Text type="supporting">last 6 months</Text>
+              </HStack>
+              <PillBars data={months.map((mm) => ({ label: monthName(mm), value: Math.max(0, monthNet(all, mm, scope).net) }))} fmt={(n) => `$${money(n)}`} />
+            </VStack>
+          </Card>
+        </VStack>
       </Fade>
       <AddExpense open={adding} onClose={() => setAdding(false)} />
     </>
+  );
+}
+
+function Stat({ label, value, foot, delta, tooltip, tone }: { label: string; value: ReactNode; foot?: ReactNode; delta?: { value: string; up: boolean } | null; tooltip?: string; tone?: "warning" }) {
+  return (
+    <Card padding={5} variant={tone === "warning" ? "orange" : "default"}>
+      <VStack gap={1.5}>
+        <HStack gap={1} vAlign="center">
+          <Text type="label" color="secondary">{label}</Text>
+          {tooltip && <InfoTip content={tooltip} />}
+        </HStack>
+        <HStack gap={2} vAlign="center">
+          {value}
+          {delta && <Badge variant={delta.up ? "success" : "error"} label={delta.value} />}
+        </HStack>
+        {typeof foot === "string" ? <Text type="supporting">{foot}</Text> : foot}
+      </VStack>
+    </Card>
   );
 }
 
@@ -209,44 +231,27 @@ function Detail({ r }: { r: LedgerRow }) {
   const st = live.students.find((x) => x.id === r.studentId);
   const t = r.raw;
   return (
-    <div className="col" style={{ gap: 18 }}>
-      <span className="label">{r.raw ? "Transaction" : "Expense"}</span>
+    <VStack gap={4}>
+      <Text type="label" color="secondary">{r.raw ? "Transaction" : "Expense"}</Text>
       <Money value={r.amount} digits={2} className="display-xl" />
-      <div className="prop-grid">
-        <span>Description</span>
-        <span>{r.description}</span>
-        <span>Date</span>
-        <span>{formatDateDMY(r.date)}</span>
-        <span>Category</span>
-        <span>{r.category}</span>
-        <span>Source</span>
-        <span style={{ textTransform: "capitalize" }}>{r.source}</span>
-        {t?.originalCurrency && (
-          <>
-            <span>Charged</span>
-            <span>
-              {money(t.originalAmount ?? 0)} {t.originalCurrency.toUpperCase()} · rate {t.exchangeRate}
-            </span>
-          </>
-        )}
+      <MetadataList>
+        <MetadataListItem label="Description">{r.description}</MetadataListItem>
+        <MetadataListItem label="Date">{formatDateDMY(r.date)}</MetadataListItem>
+        <MetadataListItem label="Category">{r.category}</MetadataListItem>
+        <MetadataListItem label="Source">{r.source[0].toUpperCase() + r.source.slice(1)}</MetadataListItem>
+        {t?.originalCurrency && <MetadataListItem label="Charged">{`${money(t.originalAmount ?? 0)} ${t.originalCurrency.toUpperCase()} · rate ${t.exchangeRate}`}</MetadataListItem>}
+        {t && <MetadataListItem label="Payer">{t.payerEmail ?? "—"}</MetadataListItem>}
         {t && (
-          <>
-            <span>Payer</span>
-            <span>{t.payerEmail ?? "—"}</span>
-            <span>Student</span>
-            <span className="row" style={{ gap: 8 }}>
+          <MetadataListItem label="Student">
+            <HStack gap={2} vAlign="center">
               <StudentLink txId={t.id} studentId={t.studentId} />
-              {st && (
-                <button className="caption" style={{ color: "var(--accent)" }} onClick={() => inspect({ kind: "student", id: st.id })}>
-                  Open
-                </button>
-              )}
-            </span>
-          </>
+              {st && <Button size="sm" variant="ghost" label="Open" onClick={() => inspect({ kind: "student", id: st.id })} />}
+            </HStack>
+          </MetadataListItem>
         )}
-      </div>
-      {t?.source === "stripe" && <p className="caption faint">Stripe entries are read-only and arrive through the webhook, which also advances the student’s due date and emails the parent.</p>}
-    </div>
+      </MetadataList>
+      {t?.source === "stripe" && <Text type="supporting">Stripe entries are read-only and arrive through the webhook, which also advances the student’s due date and emails the parent.</Text>}
+    </VStack>
   );
 }
 
@@ -274,53 +279,37 @@ export function StudentLink({ txId, studentId }: { txId: string; studentId?: str
   );
 }
 
+const CATEGORIES = ["Ads", "Software", "Materials", "Rent", "Food", "Transport", "Fun"];
+
 function AddExpense({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [f, setF] = useState({ description: "", amount: "", category: "Software", date: today(), scope: "business" as const, recurring: false });
+  const [f, setF] = useState({ description: "", amount: 0, category: "Software", date: today(), scope: "business" as const, recurring: false });
+  const submit = () => {
+    if (!f.description || !f.amount) return;
+    A.addExpense({ ...f, archivedAt: null });
+    setF({ ...f, description: "", amount: 0 });
+    onClose();
+  };
   return (
-    <Sheet open={open} onClose={onClose} label="Add expense">
-      <h2 className="title">Add expense</h2>
-      <form
-        className="col"
-        style={{ gap: 14 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!f.description || !f.amount) return;
-          A.addExpense({ ...f, amount: Number(f.amount), archivedAt: null });
-          setF({ ...f, description: "", amount: "" });
-          onClose();
-        }}
-      >
-        <label className="field">
-          <span>Description</span>
-          <input className="input" autoFocus value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
-        </label>
-        <div className="row">
-          <label className="field grow">
-            <span>Amount (USD)</span>
-            <input className="input" type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
-          </label>
-          <label className="field grow">
-            <span>Category</span>
-            <input className="input" list="cats" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} />
-            <datalist id="cats">
-              {["Ads", "Software", "Materials", "Rent", "Food", "Transport", "Fun"].map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
-          <label className="field grow">
-            <span>Date</span>
-            <input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
-          </label>
-        </div>
-        <label className="row callout">
-          <Check square checked={f.recurring} label="Recurring" onChange={() => setF({ ...f, recurring: !f.recurring })} /> Recurring monthly — next entry is created on the 1st
-        </label>
-        <div className="row">
-          <span className="caption faint grow">Stripe income keeps flowing in automatically.</span>
-          <button className="btn btn-primary">Add</button>
-        </div>
-      </form>
-    </Sheet>
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} purpose="form" width={520}>
+      <DialogHeader title="Add expense" subtitle="Stripe income keeps flowing in automatically." onOpenChange={(o) => !o && onClose()} />
+      <VStack as="form" gap={4} padding={5} onSubmit={(e) => (e.preventDefault(), submit())}>
+        <TextInput label="Description" hasAutoFocus value={f.description} onChange={(v) => setF({ ...f, description: v })} isRequired />
+        <Grid columns={{ minWidth: 140, max: 3, repeat: "fit" }} gap={3}>
+          <NumberInput label="Amount" units="USD" step={0.01} value={f.amount || null} onChange={(v) => setF({ ...f, amount: v })} isRequired />
+          <TextInput label="Category" value={f.category} onChange={(v) => setF({ ...f, category: v })} />
+          <DateInput label="Date" value={f.date as ComponentProps<typeof DateInput>["value"]} format={(v) => formatDateDMY(v)} onChange={(v) => v && setF({ ...f, date: v })} />
+        </Grid>
+        <HStack gap={1} wrap="wrap">
+          {CATEGORIES.map((c) => (
+            <Button key={c} size="sm" variant={f.category === c ? "secondary" : "ghost"} label={c} onClick={() => setF({ ...f, category: c })} />
+          ))}
+        </HStack>
+        <Switch label="Recurring monthly" description="The next entry is created on the 1st." value={f.recurring} onChange={(v) => setF({ ...f, recurring: v })} />
+        <HStack gap={2} hAlign="end">
+          <Button label="Cancel" variant="ghost" onClick={onClose} />
+          <Button label="Add" variant="primary" type="submit" />
+        </HStack>
+      </VStack>
+    </Dialog>
   );
 }
