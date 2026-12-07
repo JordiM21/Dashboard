@@ -302,7 +302,7 @@ export function Select({ value, onChange, children, ...rest }: Omit<ComponentPro
   const drop = useDropdown();
   const current = String(value ?? "");
   const options = Children.toArray(children)
-    .filter((o): o is ReactElement => isValidElement(o))
+    .filter((o): o is ReactElement<{ children?: ReactNode; value?: string | number }> => isValidElement(o))
     .map((o) => {
       const label = Children.toArray(o.props.children).join("");
       return { value: String(o.props.value ?? label), label };
@@ -368,9 +368,9 @@ export function Layer({ open, children }: { open: boolean; children: ReactNode }
     const a = document.activeElement as HTMLElement | null;
     if (!open && a && ref.current?.contains(a)) a.blur();
   }, [open]);
-  // React 18 has no `inert` prop; as a plain attribute it is set before an opening input's autoFocus runs.
+  // React 19 takes `inert` as a boolean prop.
   return (
-    <div ref={ref} className="layer" {...({ inert: open ? undefined : "" } as object)}>
+    <div ref={ref} className="layer" inert={!open}>
       {children}
     </div>
   );
@@ -431,7 +431,7 @@ export function useCoarse(): boolean {
  * click that ends a long-press is swallowed so it doesn't also open the row.
  */
 export function useLongPress(onLong: (p: { clientX: number; clientY: number }) => void, ms = 430) {
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const start = useRef({ x: 0, y: 0 });
   const fired = useRef(false);
   const clear = () => clearTimeout(timer.current);

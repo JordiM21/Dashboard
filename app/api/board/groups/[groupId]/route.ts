@@ -5,7 +5,8 @@ import { requireAuth, UnauthorizedError } from "@/lib/firebase/verifyAuth";
 export const dynamic = "force-dynamic";
 
 /** Drops a group onto a level/subtopic — body is `{ currentLevel, currentTopic }`. This is what the Curriculum Board's onDrop handler calls. */
-export async function PATCH(req: NextRequest, { params }: { params: { groupId: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {

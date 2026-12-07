@@ -22,7 +22,8 @@ function photoPath(studentId: string): string {
 const SIGNED_URL_TTL_MS = 15 * 60 * 1000;
 
 /** Loaded directly by <img> tags, which can't attach an Authorization header — same trust boundary as the Resources content route (the login gate keeps a logged-out visitor from ever requesting a student id). */
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const file = getAdminStorage().bucket().file(photoPath(params.id));
   const [exists] = await file.exists();
   if (!exists) return new NextResponse("Not found", { status: 404 });
@@ -31,7 +32,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   return NextResponse.redirect(url);
 }
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {
@@ -61,7 +63,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   return NextResponse.json(student);
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {

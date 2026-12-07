@@ -28,6 +28,11 @@ import { Palette, QuickAdd, Toasts } from "./Overlays";
 import { FxLayer } from "./Fx";
 import { MenuProvider, AreaDot, Layer, useDropdown } from "./ui";
 import { Plus, CaretDown, X } from "@phosphor-icons/react";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import { Layout, LayoutContent, LayoutPanel, HStack } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
 
 // Off the first-load path: nothing here is on screen when a page opens. The
 // Inspector (with react-markdown) is warmed on idle so the first click is instant.
@@ -278,18 +283,26 @@ function Ready({ children }: { children: ReactNode }) {
               {s.settings.game !== "off" && <PlayerSheet open={player} onClose={() => setPlayer(false)} />}
             </div>
           ) : (
-            <div className="hub" data-sb={sb} data-dock={dock} data-inspector={rec ? "open" : "closed"}>
-              <Sidebar rail={sb === "rail"} />
-              <main className="main" id="main">
-                {children}
-              </main>
-              <aside className="right">
-                {s.settings.game !== "off" ? <Dock rail={dock === "rail" && !rec} /> : <div className="dock" />}
-                <Layer open={!!rec}>
-                  <AnimatePresence>{rec && <Inspector key={rec.kind + rec.id} rec={rec} onClose={() => setRec(null)} />}</AnimatePresence>
-                </Layer>
-              </aside>
-            </div>
+            <AppShell sideNav={<Sidebar rail={sb === "rail"} />} mobileNav={false} variant="elevated">
+              <Layout
+                content={
+                  <LayoutContent role="main" padding={0}>
+                    {children}
+                  </LayoutContent>
+                }
+                end={
+                  <LayoutPanel width={rec ? 440 : dock === "rail" ? 72 : 300} padding={0} isScrollable={false} label="Player dock">
+                    {/* ponytail: legacy Dock + Inspector keep their own frame until they move to Astryx. */}
+                    <aside className="right hub-right" data-dock={dock} data-inspector={rec ? "open" : "closed"}>
+                      {s.settings.game !== "off" ? <Dock rail={dock === "rail" && !rec} /> : <div className="dock" />}
+                      <Layer open={!!rec}>
+                        <AnimatePresence>{rec && <Inspector key={rec.kind + rec.id} rec={rec} onClose={() => setRec(null)} />}</AnimatePresence>
+                      </Layer>
+                    </aside>
+                  </LayoutPanel>
+                }
+              />
+            </AppShell>
           )}
           <Palette open={pal} onClose={() => setPal(false)} />
           <QuickAdd value={qa} onClose={() => setQa(null)} />
@@ -328,15 +341,14 @@ export function Toolbar({ title, children, areas: aware = true }: { title: strin
       </header>
     );
   return (
-    <header className="toolbar">
-      <span className="toolbar-title">{title}</span>
+    <HStack as="header" className="toolbar" gap={3} vAlign="center" paddingInline={8}>
+      <Heading level={2} accessibilityLevel={1}>{title}</Heading>
       {aware && <AreaFilter area={area} areas={areas} />}
-      <span className="spacer" />
-      {children}
-      <button className="btn-primary btn" onClick={() => quickAdd("")} title="New (N)">
-        <Plus size={16} weight="bold" /> New
-      </button>
-    </header>
+      <HStack gap={2} vAlign="center" hAlign="end" width="100%">
+        {children}
+        <Button label="New" variant="primary" icon={<Plus weight="bold" />} tooltip="New (N)" onClick={() => quickAdd("")} />
+      </HStack>
+    </HStack>
   );
 }
 
@@ -344,11 +356,14 @@ function AreaFilter({ area, areas }: { area: string; areas: Area[] }) {
   const drop = useDropdown();
   const cur = areas.find((a) => a.id === area);
   return (
-    <span className="row" style={{ gap: 2 }}>
-      <button
-        className="filter-pill"
-        data-active={!!cur}
-        title="Filter by area · [ and ] to cycle"
+    <HStack gap={0.5} vAlign="center">
+      <Button
+        label={cur?.name ?? "All areas"}
+        size="sm"
+        variant={cur ? "secondary" : "ghost"}
+        tooltip="Filter by area · [ and ] to cycle"
+        icon={cur ? <AreaDot area={cur} /> : undefined}
+        endContent={<CaretDown />}
         onClick={(e) =>
           drop(e, [
             { label: "All areas", hint: area === "all" ? "✓" : "\\", onClick: () => A.setUi({ area: "all" }) },
@@ -356,17 +371,9 @@ function AreaFilter({ area, areas }: { area: string; areas: Area[] }) {
             ...areas.map((a) => ({ label: a.name, icon: <AreaDot area={a} />, hint: a.id === area ? "✓" : "", onClick: () => A.setUi({ area: a.id }) })),
           ])
         }
-      >
-        {cur ? <AreaDot area={cur} /> : <span className="dot" />}
-        <b>{cur?.name ?? "All areas"}</b>
-        <CaretDown size={12} />
-      </button>
-      {cur && (
-        <button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Clear area filter" title="Clear (\)" onClick={() => A.setUi({ area: "all" })}>
-          <X size={12} />
-        </button>
-      )}
-    </span>
+      />
+      {cur && <IconButton label="Clear area filter" tooltip="Clear (\)" size="sm" variant="ghost" icon={<X />} onClick={() => A.setUi({ area: "all" })} />}
+    </HStack>
   );
 }
 

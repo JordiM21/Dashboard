@@ -1,0 +1,2 @@
+/* Layer order, loaded before any other CSS: the pre-Astryx "legacy" styles sit under Astryx. */
+@layer reset, legacy, astryx-base, astryx-theme;

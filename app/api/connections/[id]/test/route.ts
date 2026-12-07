@@ -6,7 +6,8 @@ import { flowByType } from "@/lib/connections/flows/registry";
 export const maxDuration = 30;
 
 /** Body: { alert?: boolean, job?: string }. Tests connections; alert=true also sends a sample message; job runs a flow action now. */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const denied = await denyUnlessAuthed(req);
   if (denied) return denied;
   const i = await getIntegration(params.id);

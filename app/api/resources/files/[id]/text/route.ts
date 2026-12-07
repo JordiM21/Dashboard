@@ -3,7 +3,8 @@ import { getFileRecord, readFileText, writeFileContent } from "@/lib/resources";
 import { requireAuth } from "@/lib/firebase/verifyAuth";
 
 /** The visualizer's editor (markdown/text/excalidraw) — server-side read/write of a resource file's raw text content, avoiding any cross-origin fetch of the signed Storage URL. */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {
@@ -19,7 +20,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   return NextResponse.json({ content });
 }
 
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {

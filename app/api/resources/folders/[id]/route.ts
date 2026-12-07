@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { updateFolder, deleteFolder } from "@/lib/resources";
 import { requireAuth } from "@/lib/firebase/verifyAuth";
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {
@@ -18,7 +19,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {

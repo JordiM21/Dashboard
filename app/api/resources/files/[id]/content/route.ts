@@ -9,10 +9,11 @@ import { getFileRecord, getSignedFileUrl } from "@/lib/resources";
  * short-lived (see SIGNED_URL_TTL_MS in lib/resources.ts). Same trust
  * boundary as the local-disk version this replaced.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  const record = await getFileRecord(params.id);
-  if (!record) return new Response("Not found", { status: 404 });
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+ const params = await props.params;
+ const record = await getFileRecord(params.id);
+ if (!record) return new Response("Not found", { status: 404 });
 
-  const url = await getSignedFileUrl(record);
-  return NextResponse.redirect(url);
+ const url = await getSignedFileUrl(record);
+ return NextResponse.redirect(url);
 }

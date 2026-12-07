@@ -10,7 +10,11 @@ function unauthorized(err: unknown) {
 }
 
 /** Edits one history entry — Students view's Edit Syllabus mode, editing a "RECENT HISTORY" row. Body is any of `{ date, topic, status, teacherNotes }`. */
-export async function PATCH(req: NextRequest, { params }: { params: { groupId: string; entryId: string } }) {
+export async function PATCH(
+  req: NextRequest,
+  props: { params: Promise<{ groupId: string; entryId: string }> }
+) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {
@@ -39,7 +43,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { groupId: s
 }
 
 /** Deletes one history entry. */
-export async function DELETE(req: NextRequest, { params }: { params: { groupId: string; entryId: string } }) {
+export async function DELETE(
+  req: NextRequest,
+  props: { params: Promise<{ groupId: string; entryId: string }> }
+) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {

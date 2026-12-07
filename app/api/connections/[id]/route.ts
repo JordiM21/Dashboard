@@ -8,10 +8,11 @@ import { publicView } from "@/lib/connections/types";
 
 export const dynamic = "force-dynamic";
 
-type Ctx = { params: { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
 /** Detail view: masked record, the inbound address to paste into the other tool, and recent runs. */
-export async function GET(req: NextRequest, { params }: Ctx) {
+export async function GET(req: NextRequest, props: Ctx) {
+  const params = await props.params;
   const denied = await denyUnlessAuthed(req);
   if (denied) return denied;
   const i = await getIntegration(params.id);
@@ -22,7 +23,8 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 }
 
 /** Partial update. Blank secret fields mean "keep the current value". */
-export async function PATCH(req: NextRequest, { params }: Ctx) {
+export async function PATCH(req: NextRequest, props: Ctx) {
+  const params = await props.params;
   const denied = await denyUnlessAuthed(req);
   if (denied) return denied;
   const i = await getIntegration(params.id);
@@ -49,7 +51,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   return Response.json({ ...publicView(next), warning: await applySchedules(next) });
 }
 
-export async function DELETE(req: NextRequest, { params }: Ctx) {
+export async function DELETE(req: NextRequest, props: Ctx) {
+  const params = await props.params;
   const denied = await denyUnlessAuthed(req);
   if (denied) return denied;
   const i = await getIntegration(params.id);

@@ -22,7 +22,7 @@ const typing = (el: Element | null) => !!el && ((el as HTMLElement).isContentEdi
 
 function scope(): HTMLElement | null {
   const sheets = document.querySelectorAll<HTMLElement>(".sheet");
-  return sheets[sheets.length - 1] ?? document.querySelector<HTMLElement>(".hub");
+  return sheets[sheets.length - 1] ?? document.querySelector<HTMLElement>(".astryx-app-shell, .hub");
 }
 
 function candidates(root: HTMLElement): HTMLElement[] {

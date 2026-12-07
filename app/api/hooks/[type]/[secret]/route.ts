@@ -5,10 +5,11 @@ import { flowByHook } from "@/lib/connections/flows/registry";
 
 export const maxDuration = 30;
 
-type Ctx = { params: { type: string; secret: string } };
+type Ctx = { params: Promise<{ type: string; secret: string }> };
 
 /** Preflight for browser-called flows (website forms); a no-op response for everything else. */
-export async function OPTIONS(req: Request, { params }: Ctx) {
+export async function OPTIONS(req: Request, props: Ctx) {
+  const params = await props.params;
   const { type, secret } = params;
   const flow = flowByHook(type);
   const integration = flow ? await getBySecret(secret).catch(() => null) : null;
@@ -19,7 +20,8 @@ export async function OPTIONS(req: Request, { params }: Ctx) {
  * Public inbound endpoint for every integration: /api/hooks/<flow.hook>/<webhookSecret>.
  * Always answers 200 fast (Kommo disables webhooks that keep failing); real work runs after the response.
  */
-export async function POST(req: Request, { params }: Ctx) {
+export async function POST(req: Request, props: Ctx) {
+  const params = await props.params;
   const { type, secret } = params;
   const body = await req.text();
   const flow = flowByHook(type);

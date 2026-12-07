@@ -10,7 +10,8 @@ function unauthorized(err: unknown) {
 }
 
 /** History entries for one group since `?since=YYYY-MM-DD` (defaults to 30 days ago) — the "Generate Parent Report" button's data source. */
-export async function GET(req: NextRequest, { params }: { params: { groupId: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {
@@ -29,7 +30,8 @@ export async function GET(req: NextRequest, { params }: { params: { groupId: str
 }
 
 /** Logs one completed-lesson entry — the Teaching view's "Mark as Mastered" / "Needs Review" buttons. Body: `{ date, topic, status, teacherNotes }`. */
-export async function POST(req: NextRequest, { params }: { params: { groupId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {

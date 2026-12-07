@@ -30,7 +30,8 @@ function sanitizeLinks(value: unknown): LessonLink[] {
 }
 
 /** Patches one lesson — the plan/takeaways text, its links, its tags, its scheduling (group/date/topic/emojis), or `historyEntryId` when it's marked taught. */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {
@@ -62,7 +63,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {

@@ -10,7 +10,8 @@ function unauthorized(err: unknown) {
 }
 
 /** Edit Syllabus mode's add/rename/delete-topic actions and the level detail modal — body is `{ title?, subtopics?, emoji?, color? }`. The client sends the whole updated `subtopics` array; this just overwrites it. Reordering/restaging a level goes through POST .../reorder instead. */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {
@@ -41,7 +42,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 }
 
 /** The level detail modal's Delete button — closes the level-number gap it leaves behind. */
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await requireAuth(req);
   } catch (err) {

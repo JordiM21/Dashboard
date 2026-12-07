@@ -1,3 +1,11 @@
+/* Astryx first; the pre-Astryx hub styles sit in the "legacy" layer under it, so they
+   never override an Astryx component while screens migrate. */
+
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "../themes/letjunior/letjunior.css";
+
+@layer legacy {
 /* Hub v2 — tokens first (Design Guide §4, §6, §9). Components never use raw hex. */
 
 :root {
@@ -657,3 +665,47 @@ img { display: block; max-width: 100%; }
 .prose th, .prose td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
 .prose th { background: var(--bg-sunken); font-weight: 600; }
 .prose li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }
+
+}
+
+/* Not-yet-migrated screens read their old token names from the Astryx theme, so the
+   whole hub wears the LET Junior palette and type while screens move over one by one. */
+@layer legacy {
+  [data-astryx-theme] {
+    --bg-canvas: var(--color-background-body);
+    --bg-surface: var(--color-background-surface);
+    --bg-raised: var(--color-background-card);
+    --bg-sunken: var(--color-background-muted);
+    --line: var(--color-border);
+    --line-strong: var(--color-border-emphasized);
+    --text-1: var(--color-text-primary);
+    --text-2: var(--color-text-secondary);
+    --text-3: var(--color-text-secondary);
+    --accent: var(--color-accent);
+    --accent-ink: var(--color-on-accent);
+    --accent-soft: var(--color-accent-muted);
+    --success: var(--color-success);
+    --warning: var(--color-warning);
+    --danger: var(--color-error);
+    --success-ink: var(--color-text-success);
+    --warning-ink: var(--color-text-warning);
+    --danger-ink: var(--color-text-error);
+    --material: color-mix(in srgb, var(--color-background-surface) 78%, transparent);
+    --material-sidebar: color-mix(in srgb, var(--color-background-body) 78%, transparent);
+    --r-card: var(--radius-container);
+    --r-tile: var(--radius-element);
+    --r-ctl: var(--radius-element);
+    --font-body: var(--font-family-body);
+    --font-display-stack: var(--font-family-heading);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-body);
+  }
+}
+
+@layer legacy {
+  .hub-right { height: 100%; border-left: 0; }
+  .hub-right[data-inspector="open"] .dock { opacity: 0.8; filter: saturate(0.6); pointer-events: none; }
+  .hub-right[data-dock="rail"] .dock { padding: 18px 8px; align-items: center; }
+  .dock { background: transparent; }
+  .toolbar { height: auto; min-height: var(--toolbar-h); padding-block: var(--spacing-2); background: color-mix(in srgb, var(--color-background-surface) 82%, transparent); border-color: var(--color-border); }
+}

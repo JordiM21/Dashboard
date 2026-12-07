@@ -63,7 +63,7 @@ export default function TaskRow({ t, selected, showProject = true, draggable, co
   const { inspect, rec } = useShell();
   const openMenu = useTaskMenu();
   const [pending, setPending] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const area = s.areas.find((a) => a.id === t.areaId);
   const project = showProject && t.projectId ? s.projects.find((p) => p.id === t.projectId) : undefined;
   const done = t.status === "done" || pending;

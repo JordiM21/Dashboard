@@ -1,3 +1,4 @@
+@layer legacy {
 /* Hub v2 — touch and phone layer. Desktop stays in globals.css; this file only adapts it. */
 
 /* ================================================================ touch (any size) */
@@ -163,4 +164,6 @@ button, a, [role="checkbox"], summary, .task-row { touch-action: manipulation; }
   .mk-detail { height: calc(100dvh - 190px); min-height: 420px; }
   .mk-plan { padding: 12px; }
   .mk-copy { min-height: 36px; }
+}
+
 }
