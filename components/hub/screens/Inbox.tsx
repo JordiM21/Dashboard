@@ -3,7 +3,7 @@
 /** Inbox (§5.2): capture lands here with no required fields; triage is one keystroke per item. */
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Tray } from "@phosphor-icons/react";
+import { Tray, Plus } from "@phosphor-icons/react";
 import { useHub } from "@/lib/hub/store";
 import * as A from "@/lib/hub/actions";
 import { XP } from "@/lib/hub/game";
@@ -11,11 +11,18 @@ import { addDays, today, weekStart, formatDateDMY } from "@/lib/hub/util";
 import { Toolbar, useArea, useShell } from "../Shell";
 import TaskRow, { rowMotion } from "../TaskRow";
 import { Fade, Pip, useDropdown, AreaDot } from "../ui";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Button } from "@astryxdesign/core/Button";
+import { Kbd } from "@astryxdesign/core/Kbd";
+import { Icon } from "@astryxdesign/core/Icon";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 
 export default function Inbox() {
   const s = useHub();
   const { areas } = useArea();
-  const { quickAdd, inspect } = useShell();
+  const { quickAdd, inspect, mobile } = useShell();
   const drop = useDropdown();
   const items = useMemo(() => s.tasks.filter((t) => t.status === "inbox" && !t.archivedAt).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)), [s.tasks]);
   const [sel, setSel] = useState(0);
@@ -37,7 +44,7 @@ export default function Inbox() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (e.metaKey || e.ctrlKey || e.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || document.querySelector(".scrim")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || document.querySelector(".scrim, dialog[open]")) return;
       if (!cur) return;
       const k = e.key.toLowerCase();
       const done = () => e.preventDefault();
@@ -72,77 +79,77 @@ export default function Inbox() {
   return (
     <>
       <Toolbar title="Inbox" areas={false}>
-        <span className="caption muted">{items.length} to triage</span>
+        <Text type="supporting" color="secondary">{items.length} to triage</Text>
       </Toolbar>
-      <Fade className="canvas" style={{ maxWidth: 920 }}>
-        <header className="page-head">
-          <div>
-            <h1 className="display-xl">Inbox</h1>
-            <p className="callout muted" style={{ maxWidth: 640 }}>
-              Brain dump. Sort each item once: task, note or drop.
-            </p>
-          </div>
-          <span className="spacer" />
-          <button className="btn" onClick={() => quickAdd("")}>
-            Capture <span className="kbd">N</span>
-          </button>
-        </header>
+      <Fade>
+        <VStack gap={mobile ? 4 : 6} padding={mobile ? 4 : 8} maxWidth={920}>
+          <HStack gap={2} vAlign="end" wrap="wrap">
+            <StackItem size="fill">
+              <VStack gap={1}>
+                <Heading level={1} type="display-1">Inbox</Heading>
+                <Text color="secondary">Brain dump. Sort each item once: task, note or drop.</Text>
+              </VStack>
+            </StackItem>
+            <Button variant="secondary" icon={<Plus />} label="Capture" endContent={<Kbd keys="N" />} onClick={() => quickAdd("")} />
+          </HStack>
 
-        {items.length > 0 && (
-          <div className="row inbox-keys" style={{ flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
-            {keys.map(([k, l]) => (
-              <span key={k} className="caption muted row" style={{ gap: 6 }}>
-                <span className="kbd">{k}</span>
-                {l}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <section className="card" style={{ padding: 8 }}>
-          {items.length === 0 ? (
-            <div className="empty" style={{ padding: 48 }}>
-              <Pip state="happy" size={80} />
-              <span className="title" style={{ color: "var(--text-1)" }}>
-                Inbox zero
-              </span>
-              <span>{zeroToday ? `Logged for ${formatDateDMY(today())} · +${XP.inbox} XP earned. ${s.game.inboxZeroDays.length}/10 days toward Zero Inbox.` : "Nothing waiting. Capture with N from anywhere."}</span>
-            </div>
-          ) : (
-            <AnimatePresence initial={false}>
-              {items.map((t, i) => (
-                <motion.div key={t.id} {...rowMotion} onMouseEnter={() => setSel(i)} onContextMenu={() => setSel(i)}>
-                  <div className="row" style={{ paddingRight: 8 }}>
-                    <div className="grow">
-                      <TaskRow t={t} selected={i === sel} />
-                    </div>
-                    <span className="caption faint" style={{ width: 70, textAlign: "right" }}>
-                      {formatDateDMY(t.createdAt).slice(0, 5)}
-                    </span>
-                    <button
-                      className="btn btn-sm btn-ghost"
-                      onClick={(e) =>
-                        drop(e, [
-                          ...areas.map((a, n) => ({ label: a.name, hint: String(n + 1), icon: <AreaDot area={a} />, onClick: () => A.updateTask(t.id, { areaId: a.id, status: "next" as const }) })),
-                          { sep: true, label: "" },
-                          { label: "Convert to note", hint: "E", onClick: () => toNote(t.id) },
-                          ...s.collections.filter((c) => !c.archivedAt).map((c) => ({ label: `Add to ${c.name}`, onClick: () => toItem(t.id, c.id) })),
-                        ])
-                      }
-                    >
-                      Triage
-                    </button>
-                  </div>
-                </motion.div>
+          {items.length > 0 && !mobile && (
+            <HStack gap={3} wrap="wrap" className="inbox-keys">
+              {keys.map(([k, l]) => (
+                <HStack key={k} gap={1} vAlign="center">
+                  <Kbd keys={k} />
+                  <Text type="supporting" color="secondary">{l}</Text>
+                </HStack>
               ))}
-            </AnimatePresence>
+            </HStack>
           )}
-        </section>
-        {items.length > 0 && (
-          <p className="caption faint row" style={{ marginTop: 12, gap: 6 }}>
-            <Tray size={14} /> Empty it today for +{XP.inbox} XP.
-          </p>
-        )}
+
+          <Card padding={2}>
+            {items.length === 0 ? (
+              <EmptyState
+                icon={<Pip state="happy" size={80} />}
+                title="Inbox zero"
+                description={zeroToday ? `Logged for ${formatDateDMY(today())} · +${XP.inbox} XP earned. ${s.game.inboxZeroDays.length}/10 days toward Zero Inbox.` : "Nothing waiting. Capture with N from anywhere."}
+              />
+            ) : (
+              <ol className="plain-list">
+                <AnimatePresence initial={false}>
+                  {items.map((t, i) => (
+                    <motion.li key={t.id} {...rowMotion} onMouseEnter={() => setSel(i)} onContextMenu={() => setSel(i)}>
+                      <HStack gap={2} vAlign="center" style={{ paddingRight: "var(--spacing-2)" }}>
+                        <StackItem size="fill">
+                          <TaskRow t={t} selected={i === sel} />
+                        </StackItem>
+                        {!mobile && <Text type="supporting" color="secondary">{formatDateDMY(t.createdAt).slice(0, 5)}</Text>}
+                        <StackItem size="static">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          label="Triage"
+                          onClick={(e) =>
+                            drop(e, [
+                              ...areas.map((a, n) => ({ label: a.name, hint: String(n + 1), icon: <AreaDot area={a} />, onClick: () => A.updateTask(t.id, { areaId: a.id, status: "next" as const }) })),
+                              { sep: true, label: "" },
+                              { label: "Convert to note", hint: "E", onClick: () => toNote(t.id) },
+                              ...s.collections.filter((c) => !c.archivedAt).map((c) => ({ label: `Add to ${c.name}`, onClick: () => toItem(t.id, c.id) })),
+                            ])
+                          }
+                        />
+                        </StackItem>
+                      </HStack>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ol>
+            )}
+          </Card>
+          {items.length > 0 && (
+            <HStack gap={1} vAlign="center">
+              <Icon icon={Tray} size="xsm" color="secondary" />
+              <Text type="supporting" color="secondary">Empty it today for +{XP.inbox} XP.</Text>
+            </HStack>
+          )}
+        </VStack>
       </Fade>
     </>
   );

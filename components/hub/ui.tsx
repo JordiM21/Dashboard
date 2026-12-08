@@ -11,6 +11,10 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Avatar as AstryxAvatar } from "@astryxdesign/core/Avatar";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Heading } from "@astryxdesign/core/Text";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { VStack } from "@astryxdesign/core/Layout";
 import {
   BookOpen, Books, Circle, CalendarHeart, CaretDown, Check as CheckIcon, Folder, GameController, Gift, GraduationCap, Heart, House, MapPin, Target, User, Star, Briefcase, Airplane, Barbell, MusicNotes, Camera, Code, Plant, PawPrint,
   Lightning, Rocket, Trophy, Coffee, Brain, Palette, Leaf, Sun, Moon, Car, Bicycle, ShoppingCart, Wallet, PiggyBank, ChartLine, Megaphone, ChatCircle, Envelope, Calendar, Clock, FilmSlate, Television, Headphones, Book, Pencil, Lightbulb, Flag, Sparkle, Globe, Mountains, Tree, Dog, Cat, Cake, Basketball, SoccerBall, Sword, Shield, Crown, Diamond, Key, Wrench, Hammer, PaintBrush, Flask, Atom, Laptop, DeviceMobile, Users, Baby, Bed, ForkKnife, Kanban, Note,
@@ -365,44 +369,22 @@ export function Layer({ open, children }: { open: boolean; children: ReactNode }
   );
 }
 
+/** Modal form sheet: a centred Astryx Dialog on desktop, a BottomSheet on phones. */
 export function Sheet({ open, onClose, children, wide, label }: { open: boolean; onClose: () => void; children: ReactNode; wide?: boolean; label: string }) {
   const mobile = useMobile();
-  const drag = useSheetDrag(onClose);
-  useEffect(() => {
-    if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), onClose());
-    window.addEventListener("keydown", k, true);
-    return () => window.removeEventListener("keydown", k, true);
-  }, [open, onClose]);
-  return (
-    <Layer open={open}>
-      <AnimatePresence>
-        {open && (
-          <>
-            <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-            {mobile ? (
-              <motion.div role="dialog" aria-modal aria-label={label} className="sheet" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%", transition: { duration: 0.24, ease: [0.4, 0, 1, 1] } }} transition={spring.panel} {...drag}>
-                <div className="sheet-grab" aria-hidden />
-                {children}
-              </motion.div>
-            ) : (
-              <motion.div
-                role="dialog"
-                aria-modal
-                aria-label={label}
-                className={`sheet ${wide ? "sheet-wide" : ""}`}
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14 } }}
-                transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-              >
-                {children}
-              </motion.div>
-            )}
-          </>
-        )}
-      </AnimatePresence>
-    </Layer>
+  const change = (o: boolean) => !o && onClose();
+  return mobile ? (
+    <BottomSheet isOpen={open} onOpenChange={change} label={label} purpose="form" padding={5} height="tall">
+      <VStack gap={4}>
+        <Heading level={2}>{label}</Heading>
+        {children}
+      </VStack>
+    </BottomSheet>
+  ) : (
+    <Dialog isOpen={open} onOpenChange={change} purpose="form" width={wide ? 760 : 560}>
+      <DialogHeader title={label} onOpenChange={change} />
+      <VStack gap={4} padding={5}>{children}</VStack>
+    </Dialog>
   );
 }
 

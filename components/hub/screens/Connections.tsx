@@ -4,8 +4,8 @@
  * Connections: the integrations hub (Kommo / website form / tuition → Telegram), folded in from the
  * standalone letjunior-hub app. Records live in Upstash Redis, not Firestore; the API is /api/connections.
  */
-import { useCallback, useEffect, useState } from "react";
-import { Plus, Copy, ArrowsClockwise } from "@phosphor-icons/react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Plus, Copy, ArrowsClockwise, ArrowLeft } from "@phosphor-icons/react";
 import { authFetch } from "@/lib/firebase/authFetch";
 import { useLive } from "@/lib/hub/live";
 import { formatDateDMY } from "@/lib/hub/util";
@@ -14,8 +14,21 @@ import { render, SAMPLE } from "@/lib/connections/template";
 import type { Field } from "@/lib/connections/flows/types";
 import type { RunLog } from "@/lib/connections/types";
 import { toast } from "@/lib/hub/fx";
-import { Toolbar } from "../Shell";
+import { Toolbar, useShell } from "../Shell";
 import { Select, Empty, Fade, Segmented, Sheet } from "../ui";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Switch } from "@astryxdesign/core/Switch";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
 
 type FlowMeta = { type: string; label: string; description: string; needs: string[]; steps: string[]; fields: Field[]; defaults: Record<string, unknown>; actions: { job: string; label: string }[] };
 type Conn = { id: string; name: string; type: string; enabled: boolean; config: Record<string, unknown>; secrets: Record<string, string>; last: RunLog | null };
@@ -28,11 +41,11 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return j as T;
 }
 
-const STATUS_TONE: Record<string, string> = { sent: "success", error: "danger", ignored: "", duplicate: "" };
 const when = (iso: string) => `${formatDateDMY(iso)} ${iso.slice(11, 16)}`;
 
 export default function Connections() {
   const live = useLive();
+  const { mobile } = useShell();
   const [tab, setTab] = useState<"connections" | "activity">("connections");
   const [data, setData] = useState<{ integrations: Conn[]; flows: FlowMeta[] } | null>(null);
   const [err, setErr] = useState("");
@@ -56,48 +69,58 @@ export default function Connections() {
     <>
       <Toolbar areas={false} title="Connections">
         <Segmented label="View" size="sm" value={tab} onChange={setTab} options={[{ value: "connections", label: "Connections" }, { value: "activity", label: "Activity" }]} />
-        {live.mode !== "demo" && (
-          <button className="btn" onClick={() => setAdding(true)}>
-            <Plus size={14} /> Integration
-          </button>
-        )}
+        {live.mode !== "demo" && <Button icon={<Plus />} label="Integration" onClick={() => setAdding(true)} />}
       </Toolbar>
-      <Fade className="canvas" k={tab}>
-        {live.mode === "demo" ? (
-          <Empty text="Sign in to see and manage your connections." />
-        ) : err ? (
-          <Empty text={`Couldn't load connections: ${err}`} action="Retry" onAction={load} />
-        ) : !data ? (
-          <div className="grid-cards">{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 132, borderRadius: "var(--r-card)" }} />)}</div>
-        ) : tab === "activity" ? (
-          <Activity names={Object.fromEntries(data.integrations.map((i) => [i.id, i.name]))} />
-        ) : (
-          <>
-            <p className="callout muted" style={{ marginBottom: 6 }}>Everything that talks to everything else, in one place.</p>
-            <div className="grid-cards">
-              {data.integrations.map((c) => {
-                const state = !c.enabled ? ["", "Paused"] : c.last?.status === "error" ? ["danger", "Needs attention"] : ["success", "Working"];
-                return (
-                  <div key={c.id} className="card hoverable col" style={{ gap: 10, cursor: "pointer" }} onClick={() => setOpen(c.id)}>
-                    <div className="row">
-                      <span className="headline grow truncate">{c.name}</span>
-                      <Switch on={c.enabled} onChange={() => flip(c)} label={`${c.enabled ? "Pause" : "Resume"} ${c.name}`} />
-                    </div>
-                    <span className="callout muted">{data.flows.find((f) => f.type === c.type)?.label}</span>
-                    <div className="row" style={{ marginTop: "auto" }}>
-                      <span className={`chip ${state[0]}`}>{state[1]}</span>
-                      <span className="spacer" />
-                      <span className="caption muted" title={c.last ? when(c.last.at) : undefined}>{ago(c.last?.at)}</span>
-                    </div>
-                  </div>
-                );
-              })}
-              <button className="card hoverable callout muted" style={{ minHeight: 132, borderStyle: "dashed" }} onClick={() => setAdding(true)}>
-                <Plus size={16} /> Add integration
-              </button>
-            </div>
-          </>
-        )}
+      <Fade k={tab}>
+        <VStack gap={mobile ? 4 : 6} padding={mobile ? 4 : 8} maxWidth={1280}>
+          {live.mode === "demo" ? (
+            <Empty text="Sign in to see and manage your connections." />
+          ) : err ? (
+            <Empty text={`Couldn't load connections: ${err}`} action="Retry" onAction={load} />
+          ) : !data ? (
+            <Grid columns={{ minWidth: 260, repeat: "fill" }} gap={4}>
+              {[0, 1, 2].map((i) => <Skeleton key={i} height={132} />)}
+            </Grid>
+          ) : tab === "activity" ? (
+            <Activity names={Object.fromEntries(data.integrations.map((i) => [i.id, i.name]))} />
+          ) : (
+            <>
+              <Text color="secondary">Everything that talks to everything else, in one place.</Text>
+              <Grid columns={{ minWidth: 260, repeat: "fill" }} gap={4}>
+                {data.integrations.map((c) => {
+                  const state = !c.enabled ? (["neutral", "Paused"] as const) : c.last?.status === "error" ? (["error", "Needs attention"] as const) : (["success", "Working"] as const);
+                  return (
+                    <ClickableCard key={c.id} label={c.name} padding={5} onClick={() => setOpen(c.id)}>
+                      <VStack gap={2} minHeight={100}>
+                        <HStack gap={2} vAlign="center">
+                          <StackItem size="fill">
+                            <Heading level={3} maxLines={1}>{c.name}</Heading>
+                          </StackItem>
+                          <HStack onClick={(e) => e.stopPropagation()}>
+                            <Switch label={`${c.enabled ? "Pause" : "Resume"} ${c.name}`} isLabelHidden value={c.enabled} onChange={() => flip(c)} />
+                          </HStack>
+                        </HStack>
+                        <Text color="secondary">{data.flows.find((f) => f.type === c.type)?.label ?? ""}</Text>
+                        <StackItem size="fill">{null}</StackItem>
+                        <HStack gap={2} vAlign="center">
+                          <Badge variant={state[0]} label={state[1]} />
+                          <StackItem size="fill">{null}</StackItem>
+                          <Text type="supporting">{ago(c.last?.at)}</Text>
+                        </HStack>
+                      </VStack>
+                    </ClickableCard>
+                  );
+                })}
+                <ClickableCard label="Add integration" variant="transparent" className="add-card" onClick={() => setAdding(true)}>
+                  <VStack gap={1} hAlign="center" vAlign="center" minHeight={100}>
+                    <Icon icon={Plus} color="secondary" />
+                    <Text color="secondary">Add integration</Text>
+                  </VStack>
+                </ClickableCard>
+              </Grid>
+            </>
+          )}
+        </VStack>
       </Fade>
 
       {data && <DetailSheet id={open} flows={data.flows} onClose={() => setOpen(null)} onChanged={load} />}
@@ -117,47 +140,23 @@ export default function Connections() {
   );
 }
 
-function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      className="switch"
-      onClick={(e) => {
-        e.stopPropagation();
-        onChange();
-      }}
-    >
-      <span />
-    </button>
-  );
-}
+const TONE: Record<string, "success" | "error" | "neutral"> = { sent: "success", error: "error", ignored: "neutral", duplicate: "neutral" };
 
 function LogRows({ logs, names }: { logs: RunLog[]; names?: Record<string, string> }) {
-  if (!logs.length) return <span className="callout muted">Nothing yet.</span>;
+  if (!logs.length) return <Text color="secondary">Nothing yet.</Text>;
   return (
-    <table className="table">
-      <tbody>
-        {logs.map((l) => (
-          <tr key={l.id}>
-            <td style={{ width: 1, whiteSpace: "nowrap" }}>
-              <span className={`chip ${STATUS_TONE[l.status] ?? ""}`}>{l.status}</span>
-            </td>
-            <td>
-              {names && <div className="callout">{names[l.integrationId] ?? "Deleted integration"}</div>}
-              <div className="caption muted" style={{ wordBreak: "break-word" }}>
-                {l.leadId ? `Lead ${l.leadId}${l.detail ? " · " : ""}` : ""}
-                {l.detail}
-              </div>
-            </td>
-            <td className="caption muted" style={{ textAlign: "right", whiteSpace: "nowrap" }} title={when(l.at)}>
-              {ago(l.at)}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <List aria-label="Runs" hasDividers>
+      {logs.map((l) => (
+        <ListItem
+          key={l.id}
+          itemKey={l.id}
+          startContent={<Badge variant={TONE[l.status] ?? "neutral"} label={l.status} />}
+          label={names ? names[l.integrationId] ?? "Deleted integration" : `${l.leadId ? `Lead ${l.leadId}${l.detail ? " · " : ""}` : ""}${l.detail ?? ""}`}
+          description={names ? `${l.leadId ? `Lead ${l.leadId}${l.detail ? " · " : ""}` : ""}${l.detail ?? ""}` : undefined}
+          endContent={<Text type="supporting">{`${ago(l.at)} · ${when(l.at)}`}</Text>}
+        />
+      ))}
+    </List>
   );
 }
 
@@ -170,13 +169,29 @@ function Activity({ names }: { names: Record<string, string> }) {
   }, [status]);
   return (
     <>
-      <div className="row" style={{ marginBottom: 12 }}>
+      <HStack gap={2} vAlign="center" wrap="wrap">
         <Segmented label="Status" size="sm" value={status} onChange={setStatus} options={[{ value: "", label: "All" }, { value: "sent", label: "Sent" }, { value: "ignored", label: "Ignored" }, { value: "duplicate", label: "Duplicate" }, { value: "error", label: "Error" }]} />
-        <span className="spacer" />
-        {logs && <span className="caption muted">{logs.length} runs</span>}
-      </div>
-      <section className="card">{logs ? <LogRows logs={logs} names={names} /> : <div className="skeleton" style={{ height: 160 }} />}</section>
+        <StackItem size="fill">{null}</StackItem>
+        {logs && <Text type="supporting">{`${logs.length} runs`}</Text>}
+      </HStack>
+      <Card padding={2}>{logs ? <LogRows logs={logs} names={names} /> : <Skeleton height={160} />}</Card>
     </>
+  );
+}
+
+/** A collapsible tinted box: setup steps, the inbound address. */
+function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <Card variant="muted" padding={4}>
+      <details open={open}>
+        <summary className="fold-summary">
+          <Text weight="medium">{title}</Text>
+        </summary>
+        <VStack gap={2} className="fold-body">
+          {children}
+        </VStack>
+      </details>
+    </Card>
   );
 }
 
@@ -195,24 +210,23 @@ function DetailSheet({ id, flows, onClose, onChanged }: { id: string | null; flo
   return (
     <Sheet open={!!id} onClose={onClose} wide label={d?.name ?? "Integration"}>
       {!d || !flow ? (
-        <div className="skeleton" style={{ height: 240 }} />
+        <Skeleton height={240} />
       ) : (
-        <>
-          <div className="row">
-            <h2 className="title grow">{d.name}</h2>
-            <Switch on={d.enabled} label={d.enabled ? "Pause" : "Resume"} onChange={() => api(`/api/connections/${d.id}`, { method: "PATCH", body: JSON.stringify({ enabled: !d.enabled }) }).then(refresh, (e: Error) => toast(e.message, { tone: "danger" }))} />
-          </div>
-          <p className="callout muted">{flow.description}</p>
-          <details className="tile">
-            <summary className="callout" style={{ cursor: "pointer" }}>
-              How to set it up
-            </summary>
+        <VStack gap={4}>
+          <HStack gap={2} vAlign="center">
+            <StackItem size="fill">
+              <Heading level={2}>{d.name}</Heading>
+            </StackItem>
+            <Switch label={d.enabled ? "Pause" : "Resume"} isLabelHidden value={d.enabled} onChange={() => api(`/api/connections/${d.id}`, { method: "PATCH", body: JSON.stringify({ enabled: !d.enabled }) }).then(refresh, (e: Error) => toast(e.message, { tone: "danger" }))} />
+          </HStack>
+          <Text color="secondary">{flow.description}</Text>
+          <Fold title="How to set it up">
             <Steps flow={flow} />
-          </details>
+          </Fold>
           <ConnectionForm key={d.id} flow={flow} existing={d} onSaved={refresh} />
-          <div className="label">Recent activity</div>
+          <Text type="label" color="secondary">Recent activity</Text>
           <LogRows logs={d.logs} />
-        </>
+        </VStack>
       )}
     </Sheet>
   );
@@ -226,53 +240,67 @@ function NewSheet({ open, flows, onClose, onCreated }: { open: boolean; flows: F
   const flow = flows.find((f) => f.type === type);
   return (
     <Sheet open={open} onClose={onClose} wide label="Add integration">
-      <h2 className="title">Add integration</h2>
-      {!flow ? (
-        <>
-          <p className="callout muted">Pick what should happen. Each one gives you a private address that the other app sends its data to, and you get a Telegram message.</p>
-          <div className="grid-cards" style={{ paddingTop: 0 }}>
-            {flows.map((f) => (
-              <button key={f.type} className="tile col" style={{ gap: 6, textAlign: "left", alignItems: "flex-start", cursor: "pointer" }} onClick={() => setType(f.type)}>
-                <span className="headline">{f.label}</span>
-                <span className="caption muted">{f.description}</span>
-                <span className="caption" style={{ marginTop: 4 }}>You’ll need</span>
-                <ul className="caption muted" style={{ margin: 0, paddingLeft: 16 }}>
-                  {f.needs.map((n) => <li key={n}>{n}</li>)}
-                </ul>
-              </button>
-            ))}
-          </div>
-          <div className="tile col" style={{ gap: 6 }}>
-            <span className="headline">Something else?</span>
-            <span className="caption muted">
-              If the other app can send a webhook (look for “Webhooks”, “Notifications” or “Send to URL” in its settings), use <b>Any app → Telegram</b>: it works with Zapier, Make, Stripe, Calendly, Tally, Typeform and most tools.
-              If you need the hub to read from or write to another app (for example, create a Google Calendar event or reply on WhatsApp), that’s a new preset: ask Claude in this project to “add a connection flow for &lt;app&gt;”. It’s one file in lib/connections/flows and appears here automatically.
-            </span>
-          </div>
-        </>
-      ) : (
-        <>
-          <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setType("")}>
-            ← All types
-          </button>
-          <p className="callout muted">
-            {flow.label}. {flow.description}
-          </p>
-          <div className="tile">
-            <span className="callout">How to set it up</span>
-            <Steps flow={flow} />
-          </div>
-          <ConnectionForm key={flow.type} flow={flow} onCreated={onCreated} />
-        </>
-      )}
+      <VStack gap={4}>
+        <Heading level={2}>Add integration</Heading>
+        {!flow ? (
+          <>
+            <Text color="secondary">Pick what should happen. Each one gives you a private address that the other app sends its data to, and you get a Telegram message.</Text>
+            <Grid columns={{ minWidth: 220, repeat: "fill" }} gap={3}>
+              {flows.map((f) => (
+                <ClickableCard key={f.type} label={f.label} variant="muted" padding={4} onClick={() => setType(f.type)}>
+                  <VStack gap={1.5}>
+                    <Heading level={3}>{f.label}</Heading>
+                    <Text type="supporting">{f.description}</Text>
+                    <Text size="sm" weight="medium">You’ll need</Text>
+                    <ul className="plain-list">
+                      {f.needs.map((n) => (
+                        <li key={n}>
+                          <Text type="supporting">{n}</Text>
+                        </li>
+                      ))}
+                    </ul>
+                  </VStack>
+                </ClickableCard>
+              ))}
+            </Grid>
+            <Card variant="muted" padding={4}>
+              <VStack gap={1.5}>
+                <Heading level={3}>Something else?</Heading>
+                <Text type="supporting">
+                  If the other app can send a webhook (look for “Webhooks”, “Notifications” or “Send to URL” in its settings), use <b>Any app → Telegram</b>: it works with Zapier, Make, Stripe, Calendly, Tally, Typeform and most tools.
+                  If you need the hub to read from or write to another app (for example, create a Google Calendar event or reply on WhatsApp), that’s a new preset: ask Claude in this project to “add a connection flow for &lt;app&gt;”. It’s one file in lib/connections/flows and appears here automatically.
+                </Text>
+              </VStack>
+            </Card>
+          </>
+        ) : (
+          <>
+            <HStack>
+              <Button size="sm" variant="ghost" icon={<ArrowLeft />} label="All types" onClick={() => setType("")} />
+            </HStack>
+            <Text color="secondary">{`${flow.label}. ${flow.description}`}</Text>
+            <Card variant="muted" padding={4}>
+              <VStack gap={2}>
+                <Text weight="medium">How to set it up</Text>
+                <Steps flow={flow} />
+              </VStack>
+            </Card>
+            <ConnectionForm key={flow.type} flow={flow} onCreated={onCreated} />
+          </>
+        )}
+      </VStack>
     </Sheet>
   );
 }
 
 function Steps({ flow }: { flow: FlowMeta }) {
   return (
-    <ol className="callout muted col" style={{ gap: 6, margin: "10px 0 0", paddingLeft: 20 }}>
-      {flow.steps.map((s) => <li key={s}>{s}</li>)}
+    <ol className="steps-list">
+      {flow.steps.map((s) => (
+        <li key={s}>
+          <Text color="secondary">{s}</Text>
+        </li>
+      ))}
     </ol>
   );
 }
@@ -336,98 +364,80 @@ function ConnectionForm({ flow, existing, onSaved, onCreated }: { flow: FlowMeta
   const set = (k: string, v: string) => setValues({ ...values, [k]: v });
 
   return (
-    <form
-      className="col"
-      style={{ gap: 14 }}
-      onSubmit={(e) => {
+    <VStack
+      as="form"
+      gap={4}
+      onSubmit={(e: React.FormEvent) => {
         e.preventDefault();
         save();
       }}
     >
-      <label className="field">
-        <span>Name</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
-      </label>
+      <TextInput label="Name" width="100%" value={name} onChange={setName} isRequired />
 
       {fields.map((f) => (
-        <div key={f.key} className="field">
-          <label htmlFor={`f-${f.key}`} style={{ fontSize: 12, fontWeight: 500, color: "var(--text-2)" }}>
-            {f.label}
-          </label>
+        <VStack key={f.key} gap={1.5}>
           {f.kind === "secret" ? (
-            <input id={`f-${f.key}`} className="input" type="password" autoComplete="off" value={secrets[f.key] ?? ""} onChange={(e) => setSecrets({ ...secrets, [f.key]: e.target.value })} placeholder={existing?.secrets[f.key] ? `${existing.secrets[f.key]} (leave blank to keep)` : ""} />
+            <TextInput label={f.label} description={f.hint} width="100%" type="password" autoComplete="off" value={secrets[f.key] ?? ""} onChange={(v) => setSecrets({ ...secrets, [f.key]: v })} placeholder={existing?.secrets[f.key] ? `${existing.secrets[f.key]} (leave blank to keep)` : ""} />
           ) : f.multiline ? (
             <>
-              <textarea id={`f-${f.key}`} className="textarea mono" rows={6} value={values[f.key]} onChange={(e) => set(f.key, e.target.value)} />
-              <span className="caption muted">Preview</span>
-              <pre className="tile mono" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{render(values[f.key], SAMPLE)}</pre>
+              <TextArea label={f.label} description={f.hint} rows={6} width="100%" value={values[f.key]} onChange={(v) => set(f.key, v)} />
+              <Text type="supporting">Preview</Text>
+              <Card variant="muted" padding={3}>
+                <pre className="mono preview-pre">{render(values[f.key], SAMPLE)}</pre>
+              </Card>
             </>
           ) : f.detect && stages.length ? (
-            <Select id={`f-${f.key}`} className="select" value={values[f.key]} onChange={(e) => set(f.key, e.target.value)}>
-              <option value="">Choose a stage…</option>
-              {stages.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </Select>
+            <VStack gap={1}>
+              <Text size="sm" weight="medium">{f.label}</Text>
+              <Select aria-label={f.label} value={values[f.key]} onChange={(e) => set(f.key, e.target.value)}>
+                <option value="">Choose a stage…</option>
+                {stages.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </Select>
+              <Text type="supporting">{f.hint}</Text>
+            </VStack>
           ) : (
-            <input id={`f-${f.key}`} className="input" value={values[f.key]} onChange={(e) => set(f.key, e.target.value)} />
+            <TextInput label={f.label} description={f.hint} width="100%" value={values[f.key]} onChange={(v) => set(f.key, v)} />
           )}
-          <span className="caption muted">{f.hint}</span>
           {f.detect && (
-            <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={detect}>
-              Detect stages
-            </button>
+            <HStack>
+              <Button size="sm" variant="secondary" label="Detect stages" isDisabled={busy} onClick={detect} />
+            </HStack>
           )}
-        </div>
+        </VStack>
       ))}
 
-      <div className="row" style={{ flexWrap: "wrap" }}>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {existing ? "Save changes" : "Create integration"}
-        </button>
+      <HStack gap={2} wrap="wrap">
+        <Button type="submit" variant="primary" label={existing ? "Save changes" : "Create integration"} isDisabled={busy} />
         {existing && (
           <>
-            <button type="button" className="btn" disabled={busy} onClick={() => test({ alert: false })}>
-              Test connection
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => test({ alert: true })}>
-              Send a test alert
-            </button>
+            <Button variant="secondary" label="Test connection" isDisabled={busy} onClick={() => test({ alert: false })} />
+            <Button variant="secondary" label="Send a test alert" isDisabled={busy} onClick={() => test({ alert: true })} />
             {flow.actions.map((a) => (
-              <button key={a.job} type="button" className="btn" disabled={busy} onClick={() => test({ job: a.job })}>
-                {a.label}
-              </button>
+              <Button key={a.job} variant="secondary" label={a.label} isDisabled={busy} onClick={() => test({ job: a.job })} />
             ))}
           </>
         )}
-      </div>
+      </HStack>
       {msg && (
-        <p role="status" className={`chip ${msg.ok ? "success" : "danger"}`} style={{ height: "auto", padding: "6px 10px", whiteSpace: "normal", alignSelf: "flex-start" }}>
-          {msg.text}
-        </p>
+        <HStack role="status">
+          <Badge variant={msg.ok ? "success" : "error"} label={msg.text} />
+        </HStack>
       )}
 
       {existing && (
-        <details className="tile" open={!existing.logs.length}>
-          <summary className="callout" style={{ cursor: "pointer" }}>
-            Inbound address
-          </summary>
-          <div className="col" style={{ gap: 10, marginTop: 12 }}>
-            <span className="caption muted">Paste this address into the app that sends the data (see “How to set it up” above). Treat it like a password: anyone with it can send you messages.</span>
-            <input className="input mono" readOnly value={existing.inboundUrl} onFocus={(e) => e.currentTarget.select()} />
-            <div className="row">
-              <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard.writeText(existing.inboundUrl).then(() => toast("Address copied"))}>
-                <Copy size={12} /> Copy
-              </button>
-              <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => confirm("The old address stops working. Continue?") && save({ regenerateSecret: true })}>
-                <ArrowsClockwise size={12} /> Regenerate
-              </button>
-            </div>
-          </div>
-        </details>
+        <Fold title="Inbound address" open={!existing.logs.length}>
+          <Text type="supporting">Paste this address into the app that sends the data (see “How to set it up” above). Treat it like a password: anyone with it can send you messages.</Text>
+          <TextInput label="Inbound address" isLabelHidden width="100%" isReadOnly value={existing.inboundUrl} onChange={() => {}} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
+          <HStack gap={2}>
+            <Button size="sm" variant="secondary" icon={<Copy />} label="Copy" onClick={() => navigator.clipboard.writeText(existing.inboundUrl).then(() => toast("Address copied"))} />
+            <Button size="sm" variant="destructive" icon={<ArrowsClockwise />} label="Regenerate" isDisabled={busy} onClick={() => confirm("The old address stops working. Continue?") && save({ regenerateSecret: true })} />
+          </HStack>
+        </Fold>
       )}
-    </form>
+    </VStack>
   );
 }

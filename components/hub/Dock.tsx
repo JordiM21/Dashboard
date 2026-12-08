@@ -16,6 +16,11 @@ import { Badge, LevelRing } from "./game";
 import { Pip, spring } from "./ui";
 import { coverCss } from "./Customize";
 import { useShell } from "./Shell";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { taskColor } from "./TaskRow";
 
 export function usePlayer() {
@@ -51,30 +56,28 @@ function UpNext() {
   }, [s.tasks, t]);
 
   return (
-    <section className="card up-next" aria-label="Up next">
-      <div className="label" style={{ marginBottom: 4 }}>
-        Up next
-      </div>
-      {groups.length === 0 && <p className="callout faint" style={{ margin: 0 }}>Nothing planned. Enjoy it.</p>}
+    <Card padding={3} className="up-next" aria-label="Up next">
+      <Text type="label" color="secondary">Up next</Text>
+      {groups.length === 0 && <Text color="secondary">Nothing planned. Enjoy it.</Text>}
       {groups.map((g) => (
-        <div key={g.key} className="col" style={{ gap: 2 }}>
-          <div className="row caption up-next-head" style={{ color: g.tone }}>
-            <b>{g.label}</b>
-            <span className="faint">{g.tasks.length}</span>
-          </div>
+        <VStack key={g.key} gap={0.5}>
+          <HStack gap={1.5} vAlign="center" className="up-next-head" style={{ color: g.tone }}>
+            <Text type="supporting" weight="semibold" color="inherit">{g.label}</Text>
+            <Text type="supporting" color="secondary">{g.tasks.length}</Text>
+          </HStack>
           {g.tasks.map((x) => (
-            <button key={x.id} className="up-next-row callout" style={{ "--tc": taskColor(s, x) } as CSSProperties} onClick={() => inspect({ kind: "task", id: x.id })}>
-              <span className="truncate grow">{x.title}</span>
+            <button key={x.id} className="up-next-row" style={{ "--tc": taskColor(s, x) } as CSSProperties} onClick={() => inspect({ kind: "task", id: x.id })}>
+              <Text className="truncate grow">{x.title}</Text>
               {g.key === "week" || (g.key === "today" && x.when! < t) ? (
-                <span className="caption" style={{ color: x.when! < t ? "var(--danger-ink)" : "var(--text-3)" }}>
+                <Text type="supporting" color={x.when! < t ? "inherit" : "secondary"} style={x.when! < t ? { color: "var(--color-text-error)" } : undefined}>
                   {relDay(x.when)}
-                </span>
+                </Text>
               ) : null}
             </button>
           ))}
-        </div>
+        </VStack>
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -113,105 +116,105 @@ export default function Dock({ rail }: { rail: boolean }) {
 
   if (rail) {
     return (
-      <div className="dock" style={{ gap: 18 }}>
-        <Link href="/character" title={`Level ${p.level}`}>
+      <VStack gap={4} hAlign="center" className="dock">
+        <Link href="/character" aria-label={`Level ${p.level}`}>
           <LevelRing pct={p.pct} level={p.level} size={48} stroke={4} glow={glow} />
         </Link>
-        <span id="dock-xp" style={{ width: 1, height: 1 }} />
-        <span className="spacer" />
-        <button className="icon-btn" title="Expand dock (Ctrl .)" aria-label="Expand dock" onClick={() => A.setSettings({ dock: "open" })}>
-          <SidebarSimple size={18} style={{ transform: "scaleX(-1)" }} />
-        </button>
-      </div>
+        <i id="dock-xp" className="dock-xp-anchor" />
+        <StackItem size="fill" />
+        <IconButton variant="ghost" label="Expand dock" tooltip="Expand dock (Ctrl .)" icon={<SidebarSimple style={{ transform: "scaleX(-1)" }} />} onClick={() => A.setSettings({ dock: "open" })} />
+      </VStack>
     );
   }
 
   return (
-    <div className="dock">
-      <div className="row" style={{ gap: 14 }}>
+    <VStack gap={4} className="dock">
+      <HStack gap={3} vAlign="center">
         <Link href="/character" aria-label="Character sheet">
           <LevelRing pct={p.pct} level={p.level} size={72} glow={glow} />
         </Link>
-        <div className="grow col" style={{ gap: 6 }}>
-          <div className="row">
-            {s.settings.avatar && <span className="avatar" style={{ width: 22, height: 22, background: coverCss(s.settings.avatar) }} />}
-            <span className="headline">{s.settings.ownerName}</span>
-            <span className="spacer" />
-            <button className="icon-btn" title="Collapse dock (Ctrl .)" aria-label="Collapse dock" onClick={() => A.setSettings({ dock: "rail" })} style={{ width: 26, height: 26 }}>
-              <SidebarSimple size={16} style={{ transform: "scaleX(-1)" }} />
-            </button>
-          </div>
-          <div id="dock-xp" className="progress xp" style={glow ? { boxShadow: "0 0 24px var(--glow)" } : undefined}>
-            <i style={{ width: `${Math.round(p.pct * 100)}%` }} />
-          </div>
-          <span className="caption muted">
-            {p.into.toLocaleString()} / {p.need.toLocaleString()} XP
-          </span>
-        </div>
-      </div>
+        <StackItem size="fill">
+          <VStack gap={1.5}>
+            <HStack gap={2} vAlign="center">
+              {s.settings.avatar && <figure className="avatar" style={{ margin: 0, width: 22, height: 22, background: coverCss(s.settings.avatar) }} />}
+              <StackItem size="fill">
+                <Text weight="semibold">{s.settings.ownerName}</Text>
+              </StackItem>
+              <IconButton size="sm" variant="ghost" label="Collapse dock" tooltip="Collapse dock (Ctrl .)" icon={<SidebarSimple style={{ transform: "scaleX(-1)" }} />} onClick={() => A.setSettings({ dock: "rail" })} />
+            </HStack>
+            <figure id="dock-xp" className="progress xp" style={{ margin: 0, ...(glow ? { boxShadow: "0 0 24px var(--glow)" } : {}) }}>
+              <i style={{ width: `${Math.round(p.pct * 100)}%` }} />
+            </figure>
+            <Text type="supporting" color="secondary">
+              {p.into.toLocaleString()} / {p.need.toLocaleString()} XP
+            </Text>
+          </VStack>
+        </StackItem>
+      </HStack>
 
       <AnimatePresence>
         {banner && (
-          <motion.div className="banner-level" initial={{ y: -20, opacity: 0, height: 0 }} animate={{ y: 0, opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring.reward}>
-            <span className="display-m">Level {banner}</span>
-            <span className="caption">Unlocked. Keep going.</span>
-          </motion.div>
+          <motion.section className="banner-level" initial={{ y: -20, opacity: 0, height: 0 }} animate={{ y: 0, opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring.reward}>
+            <Heading level={3} type="display-3">Level {banner}</Heading>
+            <Text type="supporting" color="inherit">Unlocked. Keep going.</Text>
+          </motion.section>
         )}
       </AnimatePresence>
 
-      <section className="card" style={{ padding: 14 }} aria-label="Done today">
-        <div className="label" style={{ marginBottom: 8 }}>
-          Done today
-        </div>
-        {doneToday.length === 0 ? (
-          <p className="callout faint" style={{ margin: 0 }}>
-            Nothing yet. Your first win shows up here.
-          </p>
-        ) : (
-          <div className="col" style={{ gap: 2 }}>
-            <AnimatePresence initial={false}>
-              {doneToday.map((e) => (
-                <motion.div key={e.id} className="row callout" style={{ minHeight: 28 }} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={spring.ui}>
-                  <span className="truncate grow">{e.label}</span>
-                  <span className="faint caption">{hhmm(new Date(e.at))}</span>
-                  <span className="xp-chip" style={{ height: 18, fontSize: 11 }}>
-                    +{e.amount}
-                  </span>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
-      </section>
+      <Card padding={3} aria-label="Done today">
+        <VStack gap={2}>
+          <Text type="label" color="secondary">Done today</Text>
+          {doneToday.length === 0 ? (
+            <Text color="secondary">Nothing yet. Your first win shows up here.</Text>
+          ) : (
+            <ol className="plain-list">
+              <AnimatePresence initial={false}>
+                {doneToday.map((e) => (
+                  <motion.li key={e.id} className="done-row" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={spring.ui}>
+                    <Text className="truncate grow">{e.label}</Text>
+                    <Text type="supporting" color="secondary">{hhmm(new Date(e.at))}</Text>
+                    <Text className="xp-chip">+{e.amount}</Text>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ol>
+          )}
+        </VStack>
+      </Card>
 
       <UpNext />
 
-      <section aria-label="Achievements">
-        <div className="row" style={{ marginBottom: 8 }}>
-          <span className="label">Achievements</span>
-          <span className="spacer" />
-          <Link href="/character" className="caption muted">
-            {unlocked.length}/{ACHIEVEMENTS.length}
+      <VStack gap={2} aria-label="Achievements">
+        <HStack gap={2} vAlign="center">
+          <StackItem size="fill">
+            <Text type="label" color="secondary">Achievements</Text>
+          </StackItem>
+          <Link href="/character">
+            <Text type="supporting" color="secondary">
+              {unlocked.length}/{ACHIEVEMENTS.length}
+            </Text>
           </Link>
-        </div>
-        <div className="row" style={{ gap: 10 }}>
+        </HStack>
+        <HStack gap={2} vAlign="center">
           {unlocked.slice(0, 4).map((a) => (
-            <span key={a.id} title={`${a.name} · ${a.unlock}`}>
+            <Tooltip key={a.id} content={`${a.name} · ${a.unlock}`}>
               <Badge rarity={a.rarity} size={40} glyph={a.name[0]} />
-            </span>
+            </Tooltip>
           ))}
-          {unlocked.length === 0 && <span className="callout faint">First Blood is one task away.</span>}
-        </div>
-      </section>
+          {unlocked.length === 0 && <Text color="secondary">First Blood is one task away.</Text>}
+        </HStack>
+      </VStack>
 
-      <section className="card companion" style={{ padding: 14, marginTop: "auto" }} aria-label="Companion">
-        <Pip state={companion} size={56} key={companion} />
-        <div className="col" style={{ gap: 2 }}>
-          <span className="headline">Pip</span>
-          <span className="callout">{pipLine()}</span>
-          <span className="caption faint">{status}</span>
-        </div>
-      </section>
-    </div>
+      <Card padding={3} className="companion" aria-label="Companion" style={{ marginTop: "auto" }}>
+        <HStack gap={3} vAlign="center">
+          <Pip state={companion} size={56} key={companion} />
+          <VStack gap={0.5}>
+            <Text weight="semibold">Pip</Text>
+            <Text>{pipLine()}</Text>
+            <Text type="supporting" color="secondary">{status}</Text>
+          </VStack>
+        </HStack>
+      </Card>
+    </VStack>
   );
 }

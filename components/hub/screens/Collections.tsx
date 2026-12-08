@@ -11,12 +11,26 @@ import { useHub } from "@/lib/hub/store";
 import * as A from "@/lib/hub/actions";
 import type { Collection, FieldDef, FieldType, Item } from "@/lib/hub/types";
 import { useShell } from "../Shell";
-import { Select, Empty, IconByName, ICONS, Segmented, Sheet, Check } from "../ui";
+import { Select, Empty, IconByName, ICONS, Segmented, Check } from "../ui";
 import { CoverPicker, IconPicker, coverCss } from "../Customize";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { Token } from "@astryxdesign/core/Token";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Table } from "@astryxdesign/core/Table";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+
+type Row = Item & Record<string, unknown>;
 
 export function CollectionView({ c, onBack }: { c: Collection; onBack: () => void }) {
   const s = useHub();
-  const { inspect } = useShell();
+  const { inspect, mobile } = useShell();
   const [title, setTitle] = useState("");
   const [over, setOver] = useState<string | null>(null);
   const items = s.items.filter((i) => i.collectionId === c.id && !i.archivedAt).sort((a, b) => Number(!!a.doneAt) - Number(!!b.doneAt) || (a.createdAt < b.createdAt ? 1 : -1));
@@ -26,23 +40,15 @@ export function CollectionView({ c, onBack }: { c: Collection; onBack: () => voi
   const [editing, setEditing] = useState(false);
 
   return (
-    <>
-      {c.cover && (
-        <div style={{ marginBottom: 16 }}>
-          <CoverPicker value={c.cover} onChange={(cover) => A.updateCollection(c.id, { cover })} height={150} />
-        </div>
-      )}
+    <VStack gap={4}>
+      {c.cover && <CoverPicker value={c.cover} onChange={(cover) => A.updateCollection(c.id, { cover })} height={150} />}
       <NewCollection open={editing} onClose={() => setEditing(false)} edit={c} />
-      <div className="row head-row" style={{ marginBottom: 20 }}>
-        <button className="icon-btn" aria-label="Back to library" onClick={onBack}>
-          <ArrowLeft size={18} />
-        </button>
+      <HStack gap={2} vAlign="center" wrap="wrap">
+        <IconButton variant="ghost" label="Back to library" icon={<ArrowLeft />} onClick={onBack} />
         <IconPicker icon={c.icon} color={c.color ?? s.areas.find((a) => a.id === c.areaId)?.color} size={44} onIcon={(icon) => A.updateCollection(c.id, { icon })} onColor={(color) => A.updateCollection(c.id, { color })} />
         <input className="input-bare display-xl inline-edit" style={{ width: `${Math.max(4, c.name.length + 1)}ch` }} value={c.name} onChange={(e) => A.updateCollection(c.id, { name: e.target.value })} aria-label="Collection name" />
-        <span className="caption muted">{items.length} items</span>
-        <button className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>
-          <SlidersHorizontal size={14} /> Fields
-        </button>
+        <Text type="supporting" color="secondary">{items.length} items</Text>
+        <Button size="sm" variant="ghost" icon={<SlidersHorizontal />} label="Fields" onClick={() => setEditing(true)} />
         {!c.cover && <CoverPicker value={undefined} onChange={(cover) => A.updateCollection(c.id, { cover })} />}
         <Segmented
           label="View"
@@ -51,93 +57,78 @@ export function CollectionView({ c, onBack }: { c: Collection; onBack: () => voi
           onChange={(v) => A.updateCollection(c.id, { view: v })}
           options={[{ value: "list", label: "List" }, { value: "grid", label: "Grid" }, ...(c.fields.some((f) => f.type === "select") ? [{ value: "board" as const, label: "Board" }] : [])]}
         />
-        <span className="spacer" />
+        <StackItem size="fill" />
         <form
-          className="row sb-search"
-          style={{ width: 300, margin: 0 }}
+          style={{ width: mobile ? "100%" : "calc(var(--spacing-12) * 6)" }}
           onSubmit={(e) => {
             e.preventDefault();
             if (!title.trim()) return;
-            A.addItem(c.id, title.trim(), boardField && c.view === "board" ? {} : {});
+            A.addItem(c.id, title.trim(), {});
             setTitle("");
           }}
         >
-          <Plus size={14} />
-          <input className="input-bare callout" placeholder={`Add to ${c.name}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <TextInput label={`Add to ${c.name}`} isLabelHidden size="sm" width="100%" startIcon={<Plus />} placeholder={`Add to ${c.name}`} value={title} onChange={setTitle} />
         </form>
-      </div>
-      <textarea
-        className="input-bare callout inline-edit"
-        rows={1}
-        style={{ resize: "none", color: "var(--text-2)", margin: "-8px 0 16px 52px", width: "calc(100% - 52px)" }}
-        value={c.description ?? ""}
-        placeholder="Add a description…"
-        onChange={(e) => A.updateCollection(c.id, { description: e.target.value })}
-        aria-label="Collection description"
-      />
+      </HStack>
+      <textarea className="input-bare callout inline-edit project-desc" rows={1} value={c.description ?? ""} placeholder="Add a description…" onChange={(e) => A.updateCollection(c.id, { description: e.target.value })} aria-label="Collection description" />
       {items.length === 0 && <Empty text="Empty collection." />}
 
       {c.view === "list" && items.length > 0 && (
-        <div className="card" style={{ padding: 8 }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th className="label">Title</th>
-                {c.fields.map((f) => (
-                  <th key={f.key} className="label">
-                    {f.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.id} onClick={() => open(i)} style={{ cursor: "pointer", ...(i.doneAt ? { color: "var(--text-3)" } : {}) }}>
-                  <td style={{ fontWeight: 500 }}>{i.title}</td>
-                  {c.fields.map((f) => (
-                    <td key={f.key} onClick={(e) => f.type === "checkbox" && e.stopPropagation()}>
-                      {f.type === "checkbox" ? <Check square checked={!!i.values[f.key]} label={f.label} onChange={() => A.updateItem(i.id, { values: { [f.key]: !i.values[f.key] } })} /> : show(f, i.values[f.key])}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card padding={4}>
+          <Table
+            data={items as Row[]}
+            idKey="id"
+            hasHover
+            density="compact"
+            columns={[
+              { key: "title", header: "Title", renderCell: (i: Row) => <Button size="sm" variant="ghost" label={i.title} onClick={() => open(i)} /> },
+              ...c.fields.map((f) => ({
+                key: f.key,
+                header: f.label,
+                renderCell: (i: Row) =>
+                  f.type === "checkbox" ? (
+                    <Check square checked={!!i.values[f.key]} label={f.label} onChange={() => A.updateItem(i.id, { values: { [f.key]: !i.values[f.key] } })} />
+                  ) : (
+                    <Text color={i.doneAt ? "secondary" : "primary"}>{show(f, i.values[f.key])}</Text>
+                  ),
+              })),
+            ]}
+          />
+        </Card>
       )}
 
       {c.view === "grid" && items.length > 0 && (
-        <div className="grid-cards" style={{ paddingTop: 0 }}>
+        <Grid columns={{ minWidth: 220, repeat: "fill" }} gap={3}>
           {items.map((i) => (
-            <button key={i.id} className="card hoverable col" style={{ padding: 0, overflow: "hidden", textAlign: "left", gap: 0, opacity: i.doneAt ? 0.7 : 1 }} onClick={() => open(i)}>
-              <div style={{ height: 120, background: coverCss(i.image) ?? "linear-gradient(135deg, var(--bg-sunken), var(--bg-raised))", display: "grid", placeItems: "center", color: "var(--text-3)" }}>
-                {!i.image && <IconByName name={c.icon} size={32} weight="duotone" />}
-              </div>
-              <div className="col" style={{ padding: 14, gap: 6 }}>
-                <span className="headline">{i.title}</span>
-                <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
-                  {c.fields
-                    .filter((f) => show(f, i.values[f.key]))
-                    .slice(0, 3)
-                    .map((f) => (
-                      <span key={f.key} className={`chip ${i.doneAt && f.key === c.doneField ? "success" : ""}`}>
-                        {f.type === "checkbox" ? f.label : show(f, i.values[f.key])}
-                      </span>
-                    ))}
-                </div>
-              </div>
-            </button>
+            <ClickableCard key={i.id} label={i.title} padding={0} onClick={() => open(i)} style={{ overflow: "hidden", opacity: i.doneAt ? 0.7 : 1 }}>
+              <VStack gap={0}>
+                <figure className="item-cover" style={{ background: coverCss(i.image) ?? undefined }}>
+                  {!i.image && <IconByName name={c.icon} size={32} weight="duotone" />}
+                </figure>
+                <VStack gap={1.5} padding={3}>
+                  <Text weight="semibold">{i.title}</Text>
+                  <HStack gap={1} wrap="wrap">
+                    {c.fields
+                      .filter((f) => show(f, i.values[f.key]))
+                      .slice(0, 3)
+                      .map((f) => (
+                        <Token key={f.key} size="sm" color={i.doneAt && f.key === c.doneField ? "green" : undefined} label={f.type === "checkbox" ? f.label : show(f, i.values[f.key])} />
+                      ))}
+                  </HStack>
+                </VStack>
+              </VStack>
+            </ClickableCard>
           ))}
-        </div>
+        </Grid>
       )}
 
       {c.view === "board" && boardField && items.length > 0 && (
-        <div className="board" style={{ gridTemplateColumns: `repeat(${(boardField.options?.length ?? 0) + 1}, minmax(200px, 1fr))`, overflowX: "auto" }}>
+        <section className="board" style={{ gridTemplateColumns: `repeat(${(boardField.options?.length ?? 0) + 1}, minmax(200px, 1fr))`, overflowX: "auto" }}>
           {[...(boardField.options ?? []), ""].map((opt) => {
             const col = items.filter((i) => (i.values[boardField.key] ?? "") === opt);
             if (!opt && col.length === 0) return null;
             return (
-              <div
+              <section
                 key={opt || "none"}
                 className="board-col"
                 data-over={over === opt}
@@ -148,24 +139,23 @@ export function CollectionView({ c, onBack }: { c: Collection; onBack: () => voi
                   A.updateItem(e.dataTransfer.getData("text/plain"), { values: { [boardField.key]: opt } });
                 }}
               >
-                <div className="row" style={{ padding: "2px 4px" }}>
-                  <span className="headline">{opt || "No " + boardField.label.toLowerCase()}</span>
-                  <span className="caption faint">{col.length}</span>
-                </div>
+                <HStack gap={2} vAlign="center" style={{ padding: "0 var(--spacing-1)" }}>
+                  <Heading level={4}>{opt || "No " + boardField.label.toLowerCase()}</Heading>
+                  <Text type="supporting" color="secondary">{col.length}</Text>
+                </HStack>
                 {col.map((i) => (
                   <button key={i.id} className="board-card" draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", i.id)} onClick={() => open(i)}>
-                    <span style={{ fontWeight: 500 }}>{i.title}</span>
+                    <Text weight="medium">{i.title}</Text>
                   </button>
                 ))}
-              </div>
+              </section>
             );
           })}
-        </div>
+        </section>
       )}
-    </>
+    </VStack>
   );
 }
-
 const TYPES: FieldType[] = ["text", "number", "select", "multiselect", "date", "checkbox", "url", "image"];
 
 /** Create a collection, or edit an existing one's name, icon and field schema (existing values survive: field keys never change). */
@@ -197,60 +187,63 @@ export function NewCollection({ open, onClose, onCreated, edit }: { open: boolea
     onClose();
   };
   return (
-    <Sheet open={open} onClose={onClose} label={edit ? "Edit collection" : "New collection"}>
-      <h2 className="title">{edit ? "Edit collection" : "New collection"}</h2>
-      <div className="row">
-        <label className="field grow">
-          <span>Name</span>
-          <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Board games, Recipes…" />
-        </label>
-        <label className="field">
-          <span>Area</span>
-          <Select className="select" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
-            {s.areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
-      <div className="field">
-        <span>Icon</span>
-        <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
-          {Object.keys(ICONS).map((k) => (
-            <button key={k} className="icon-btn" aria-pressed={icon === k} title={k} onClick={() => setIcon(k)} style={icon === k ? { background: "var(--accent-soft)", color: "var(--accent)" } : undefined}>
-              <IconByName name={k} />
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="field">
-        <span>Fields</span>
-        {fields.map((f, i) => (
-          <div key={i} className="row">
-            <input className="input" placeholder="Field name" value={f.label} onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-            <Select className="select" style={{ width: 140 }} value={f.type} onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, type: e.target.value as FieldType } : x)))}>
-              {TYPES.map((t) => (
-                <option key={t}>{t}</option>
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} purpose="form" width={640}>
+      <DialogHeader title={edit ? "Edit collection" : "New collection"} onOpenChange={(o) => !o && onClose()} />
+      <VStack gap={4} padding={5}>
+        <HStack gap={3} vAlign="end">
+          <StackItem size="fill">
+            <TextInput label="Name" width="100%" value={name} onChange={setName} placeholder="Board games, Recipes…" />
+          </StackItem>
+          <VStack gap={1} style={{ width: "calc(var(--spacing-12) * 3.5)", flex: "none" }}>
+            <Text type="label">Area</Text>
+            <Select aria-label="Area" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+              {s.areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
               ))}
             </Select>
-            {(f.type === "select" || f.type === "multiselect") && <input className="input" placeholder="Options, comma separated" value={f.opts ?? ""} onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, opts: e.target.value } : x)))} />}
-            <button className="icon-btn" aria-label="Remove field" onClick={() => setFields(fields.filter((_, j) => j !== i))}>
-              <X size={14} />
-            </button>
-          </div>
-        ))}
-        <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setFields([...fields, { key: "", label: "", type: "text" }])}>
-          <Plus size={14} /> Field
-        </button>
-      </div>
-      <div className="row">
-        <span className="caption faint grow">A select field with a “Done” option counts toward goals.</span>
-        <button className="btn btn-primary" onClick={save} disabled={!name.trim()}>
-          <GameController size={14} /> {edit ? "Save" : "Create"}
-        </button>
-      </div>
-    </Sheet>
+          </VStack>
+        </HStack>
+        <VStack gap={1}>
+          <Text type="label">Icon</Text>
+          <HStack gap={1} wrap="wrap">
+            {Object.keys(ICONS).map((k) => (
+              <ToggleButton key={k} size="sm" label={k} isIconOnly icon={<IconByName name={k} />} isPressed={icon === k} onPressedChange={() => setIcon(k)} />
+            ))}
+          </HStack>
+        </VStack>
+        <VStack gap={2}>
+          <Text type="label">Fields</Text>
+          {fields.map((f, i) => (
+            <HStack key={i} gap={2} vAlign="center">
+              <StackItem size="fill">
+                <TextInput label="Field name" isLabelHidden size="sm" width="100%" placeholder="Field name" value={f.label} onChange={(v) => setFields(fields.map((x, j) => (j === i ? { ...x, label: v } : x)))} />
+              </StackItem>
+              <Select aria-label="Field type" style={{ width: 140 }} value={f.type} onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, type: e.target.value as FieldType } : x)))}>
+                {TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </Select>
+              {(f.type === "select" || f.type === "multiselect") && (
+                <StackItem size="fill">
+                  <TextInput label="Options" isLabelHidden size="sm" width="100%" placeholder="Options, comma separated" value={f.opts ?? ""} onChange={(v) => setFields(fields.map((x, j) => (j === i ? { ...x, opts: v } : x)))} />
+                </StackItem>
+              )}
+              <IconButton size="sm" variant="ghost" label="Remove field" icon={<X />} onClick={() => setFields(fields.filter((_, j) => j !== i))} />
+            </HStack>
+          ))}
+          <HStack>
+            <Button size="sm" variant="secondary" icon={<Plus />} label="Field" onClick={() => setFields([...fields, { key: "", label: "", type: "text" }])} />
+          </HStack>
+        </VStack>
+        <HStack gap={3} vAlign="center">
+          <StackItem size="fill">
+            <Text type="supporting" color="secondary">A select field with a “Done” option counts toward goals.</Text>
+          </StackItem>
+          <Button variant="primary" icon={<GameController />} label={edit ? "Save" : "Create"} onClick={save} isDisabled={!name.trim()} />
+        </HStack>
+      </VStack>
+    </Dialog>
   );
 }

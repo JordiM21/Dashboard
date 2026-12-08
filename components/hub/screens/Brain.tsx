@@ -10,14 +10,23 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowLeft, FileText, Folder, Image as ImageIcon } from "@phosphor-icons/react";
+import { ArrowLeft, FileText, Folder, Image as ImageIcon, type Icon } from "@phosphor-icons/react";
 import { db } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/firebase/AuthContext";
 import { ago } from "@/lib/connections/ago";
 import { formatDateDMY } from "@/lib/hub/util";
 import BrainMessages from "../BrainMessages";
-import { Toolbar } from "../Shell";
+import { Toolbar, useShell } from "../Shell";
 import { Empty, Fade, Segmented } from "../ui";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon as PhIcon } from "@astryxdesign/core/Icon";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { TextInput } from "@astryxdesign/core/TextInput";
 
 type BrainFile = { path: string; content: string | null; bytes: number; modified: string };
 type BrainTask = { id: string; name: string; when: string; folder: string; hours: number; prompt: string; lastRun: string | null; lastFile: string | null };
@@ -77,96 +86,117 @@ export default function Brain() {
   if (!loading && !user && !files) return <Shell><Empty text="Sign in to see your Brain." /></Shell>;
   if (err) return <Shell><Empty text={`Couldn't load the Brain: ${err}`} /></Shell>;
   if (!files || !status)
-    return (
-      <Shell>
-        {files && !status ? <Empty text="Nothing synced yet. Run npm run brain in the dashboard folder on your PC." /> : <div className="skeleton" style={{ height: 320 }} />}
-      </Shell>
-    );
+    return <Shell>{files && !status ? <Empty text="Nothing synced yet. Run npm run brain in the dashboard folder on your PC." /> : <Skeleton height={320} />}</Shell>;
 
   const sections = ["areas", "business", "journal"].map((s) => ({ s, n: files.filter((f) => f.path.startsWith(`${s}/`)).length }));
 
   return (
     <Shell>
-      <div className="bento">
-        <BrainMessages />
+      <BrainMessages />
 
-        <section className="card span-12">
-          <div className="card-head">
-            <span className="headline">Sync</span>
-            <span className="spacer" />
-            <span className="caption muted mono">{status.dir}</span>
-          </div>
-          <div className="grid-cards" style={{ paddingTop: 0, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+      <Card padding={5}>
+        <VStack gap={4}>
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <StackItem size="fill">
+              <Heading level={2}>Sync</Heading>
+            </StackItem>
+            <Text type="supporting" className="mono">{status.dir}</Text>
+          </HStack>
+          <Grid columns={{ minWidth: 150, repeat: "fit" }} gap={3}>
             <Stat label="Last synced" value={ago(status.exportedAt)} sub={`${when(status.exportedAt)} · took ${(status.ms / 1000).toFixed(1)} s`} />
             <Stat label="Files" value={String(status.files)} sub={sections.map((x) => `${x.n} ${x.s}`).join(" · ")} />
             <Stat label="Size" value={kb(status.bytes)} sub="Markdown, read by Claude" />
             <Stat label="Kept fresh by" value="brain:watch" sub="Runs on your PC, re-syncs ~3 s after any change" />
-          </div>
-        </section>
+          </Grid>
+        </VStack>
+      </Card>
 
-        <section className="card span-12">
-          <div className="card-head">
-            <span className="headline">Scheduled tasks</span>
-            <span className="caption muted">Claude writes these into journal/ on your PC</span>
-          </div>
-          <div className="grid-cards" style={{ paddingTop: 0, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+      <Card padding={5}>
+        <VStack gap={4}>
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Heading level={2}>Scheduled tasks</Heading>
+            <Text type="supporting">Claude writes these into journal/ on your PC</Text>
+          </HStack>
+          <Grid columns={{ minWidth: 150, repeat: "fit" }} gap={3}>
             {status.tasks.map((t) => {
               const late = t.lastRun && Date.now() - Date.parse(t.lastRun) > t.hours * 3600e3;
               return (
-                <div key={t.id} className="tile col" style={{ gap: 6 }}>
-                  <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    <span className="headline grow">{t.name}</span>
-                    <span className={`chip ${!t.lastRun ? "" : late ? "warning" : "success"}`}>{!t.lastRun ? "Not run yet" : late ? "Late" : "On time"}</span>
-                  </div>
-                  <span className="caption muted">{t.when}</span>
-                  <span className="caption">{t.lastRun ? `Last run ${ago(t.lastRun).toLowerCase()} · ${when(t.lastRun)}` : `Output goes to ${t.folder}/`}</span>
-                  {t.lastFile && (
-                    <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => pick(t.lastFile!)}>
-                      Open latest
-                    </button>
-                  )}
-                </div>
+                <Card key={t.id} variant="muted" padding={4}>
+                  <VStack gap={1.5}>
+                    <HStack gap={1.5} vAlign="center" wrap="wrap">
+                      <StackItem size="fill">
+                        <Heading level={3}>{t.name}</Heading>
+                      </StackItem>
+                      <Badge variant={!t.lastRun ? "neutral" : late ? "warning" : "success"} label={!t.lastRun ? "Not run yet" : late ? "Late" : "On time"} />
+                    </HStack>
+                    <Text type="supporting">{t.when}</Text>
+                    <Text size="sm">{t.lastRun ? `Last run ${ago(t.lastRun).toLowerCase()} · ${when(t.lastRun)}` : `Output goes to ${t.folder}/`}</Text>
+                    {t.lastFile && (
+                      <HStack>
+                        <Button size="sm" variant="secondary" label="Open latest" onClick={() => pick(t.lastFile!)} />
+                      </HStack>
+                    )}
+                  </VStack>
+                </Card>
               );
             })}
-          </div>
-        </section>
+          </Grid>
+        </VStack>
+      </Card>
 
-        <section className="card span-12 brain-split" data-open={open}>
-          <div className="brain-nav col" style={{ gap: 10 }}>
-            <div className="brain-head col" style={{ gap: 8 }}>
-              <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search every file…" aria-label="Search the Brain" />
-              {q.trim().length < 2 && <Segmented label="Browse" size="sm" value={tab} onChange={setTab} options={[{ value: "register", label: "Register" }, { value: "folders", label: "Folders" }]} />}
-            </div>
-            {q.trim().length >= 2 ? <Search files={files} q={q.trim()} sel={sel} pick={pick} /> : tab === "register" ? <Register files={files} sel={sel} pick={pick} /> : <Tree files={files} sel={sel} pick={pick} />}
-          </div>
-          <div className="brain-view">
-            <button className="btn btn-ghost brain-back" onClick={() => setOpen(false)}>
-              <ArrowLeft size={14} /> Back
-            </button>
-            <Viewer file={byPath.get(sel)} path={sel} go={(p) => byPath.has(p) && pick(p)} />
-          </div>
-        </section>
-      </div>
+      <Card padding={5} className="brain-split" data-open={open}>
+        <VStack className="brain-nav" gap={2}>
+          <VStack className="brain-head" gap={2}>
+            <TextInput label="Search the Brain" isLabelHidden size="sm" width="100%" startIcon="search" type="search" value={q} onChange={setQ} placeholder="Search every file…" />
+            {q.trim().length < 2 && <Segmented label="Browse" size="sm" value={tab} onChange={setTab} options={[{ value: "register", label: "Register" }, { value: "folders", label: "Folders" }]} />}
+          </VStack>
+          {q.trim().length >= 2 ? <Search files={files} q={q.trim()} sel={sel} pick={pick} /> : tab === "register" ? <Register files={files} sel={sel} pick={pick} /> : <Tree files={files} sel={sel} pick={pick} />}
+        </VStack>
+        <VStack className="brain-view" gap={3}>
+          <HStack className="brain-back">
+            <Button size="sm" variant="ghost" icon={<ArrowLeft />} label="Back" onClick={() => setOpen(false)} />
+          </HStack>
+          <Viewer file={byPath.get(sel)} path={sel} go={(p) => byPath.has(p) && pick(p)} />
+        </VStack>
+      </Card>
     </Shell>
   );
 }
 
 function Shell({ children }: { children: ReactNode }) {
+  const { mobile } = useShell();
   return (
     <>
       <Toolbar areas={false} title="Brain" />
-      <Fade className="canvas">{children}</Fade>
+      <Fade>
+        <VStack gap={mobile ? 4 : 6} padding={mobile ? 4 : 8} maxWidth={1280}>
+          {children}
+        </VStack>
+      </Fade>
     </>
   );
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="tile col" style={{ gap: 2 }}>
-      <span className="label">{label}</span>
-      <span className="display-m">{value}</span>
-      <span className="caption muted">{sub}</span>
-    </div>
+    <Card variant="muted" padding={4}>
+      <VStack gap={0.5}>
+        <Text type="label" color="secondary">{label}</Text>
+        <Heading level={3} type="display-3">{value}</Heading>
+        <Text type="supporting">{sub}</Text>
+      </VStack>
+    </Card>
+  );
+}
+
+/** One clickable line in the file browser. */
+function Row({ icon, label, end, current, onClick }: { icon: Icon; label: ReactNode; end?: ReactNode; current?: boolean; onClick: () => void }) {
+  return (
+    <HStack as="button" className="brain-row" gap={1.5} vAlign="center" aria-current={current} onClick={onClick}>
+      <PhIcon icon={icon} size="xsm" color="secondary" />
+      <StackItem size="fill">{label}</StackItem>
+      {end}
+    </HStack>
   );
 }
 
@@ -183,26 +213,18 @@ function Register({ files, sel, pick }: { files: BrainFile[]; sel: string; pick:
   }, [files]);
   if (!days.length) return <Empty text="No journal entries yet." />;
   return (
-    <div className="col" style={{ gap: 12 }}>
+    <VStack gap={3}>
       {days.map(([date, fs]) => (
-        <div key={date} className="col" style={{ gap: 4 }}>
-          <span className="label">
-            {new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short" })} {formatDateDMY(date)}
-          </span>
+        <VStack key={date} gap={1}>
+          <Text type="label" color="secondary">{`${new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short" })} ${formatDateDMY(date)}`}</Text>
           {fs.map((f) => {
             const kind = f.path.split("/")[1];
             const events = kind === "activity" && f.content ? parse(f.content).meta.events : null;
-            return (
-              <button key={f.path} className="brain-row" aria-current={sel === f.path} onClick={() => pick(f.path)}>
-                <FileText size={14} />
-                <span className="grow">{KINDS[kind] ?? kind}</span>
-                {events != null && <span className="caption muted">{String(events)} {events === 1 ? "change" : "changes"}</span>}
-              </button>
-            );
+            return <Row key={f.path} icon={FileText} label={<Text>{KINDS[kind] ?? kind}</Text>} end={events != null && <Text type="supporting">{`${String(events)} ${events === 1 ? "change" : "changes"}`}</Text>} current={sel === f.path} onClick={() => pick(f.path)} />;
           })}
-        </div>
+        </VStack>
       ))}
-    </div>
+    </VStack>
   );
 }
 
@@ -226,27 +248,30 @@ function Search({ files, q, sel, pick }: { files: BrainFile[]; q: string; sel: s
   }, [files, q]);
   if (!hits.length) return <Empty text={`Nothing mentions “${q}”.`} />;
   return (
-    <div className="col" style={{ gap: 2 }}>
-      <span className="caption muted">
-        {hits.length} {hits.length === 1 ? "file" : "files"}
-      </span>
+    <VStack gap={0.5}>
+      <Text type="supporting">{`${hits.length} ${hits.length === 1 ? "file" : "files"}`}</Text>
       {hits.slice(0, 60).map(({ f, count, snippet }) => (
-        <button key={f.path} className="brain-row col" style={{ alignItems: "stretch", gap: 2 }} aria-current={sel === f.path} onClick={() => pick(f.path)}>
-          <span className="row" style={{ gap: 6 }}>
-            <FileText size={14} />
-            <span className="grow mono" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.path}</span>
-            <span className="caption muted">{count}</span>
-          </span>
-          {snippet && (
-            <span className="caption muted" style={{ fontWeight: 400 }}>
-              {snippet.pre.replace(/\s+/g, " ")}
-              <mark>{snippet.hit}</mark>
-              {snippet.post.replace(/\s+/g, " ")}
-            </span>
-          )}
-        </button>
+        <Row
+          key={f.path}
+          icon={FileText}
+          current={sel === f.path}
+          onClick={() => pick(f.path)}
+          end={<Text type="supporting">{String(count)}</Text>}
+          label={
+            <VStack gap={0.5}>
+              <Text className="mono" maxLines={1}>{f.path}</Text>
+              {snippet && (
+                <Text type="supporting">
+                  {snippet.pre.replace(/\s+/g, " ")}
+                  <mark>{snippet.hit}</mark>
+                  {snippet.post.replace(/\s+/g, " ")}
+                </Text>
+              )}
+            </VStack>
+          }
+        />
       ))}
-    </div>
+    </VStack>
   );
 }
 
@@ -271,23 +296,22 @@ function Tree({ files, sel, pick }: { files: BrainFile[]; sel: string; pick: (p:
     const kids = [...n.kids.values()].sort((a, b) => Number(!!a.file) - Number(!!b.file) || a.name.localeCompare(b.name));
     return kids.map((k) =>
       k.file ? (
-        <button key={k.path} className="brain-row" aria-current={sel === k.path} onClick={() => pick(k.path)}>
-          {/\.md$/i.test(k.name) ? <FileText size={14} /> : <ImageIcon size={14} />}
-          <span className="grow">{k.name.replace(/\.md$/i, "")}</span>
-        </button>
+        <Row key={k.path} icon={/\.md$/i.test(k.name) ? FileText : ImageIcon} label={<Text>{k.name.replace(/\.md$/i, "")}</Text>} current={sel === k.path} onClick={() => pick(k.path)} />
       ) : (
         <details key={k.path} open={depth === 0 && sel.startsWith(`${k.path}/`)} className="brain-dir">
-          <summary className="brain-row">
-            <Folder size={14} />
-            <span className="grow">{k.name}</span>
-            <span className="caption muted">{[...files].filter((f) => f.path.startsWith(`${k.path}/`)).length}</span>
-          </summary>
-          <div style={{ paddingLeft: 14 }}>{render(k, depth + 1)}</div>
+          <HStack as="summary" className="brain-row" gap={1.5} vAlign="center">
+            <PhIcon icon={Folder} size="xsm" color="secondary" />
+            <StackItem size="fill">
+              <Text>{k.name}</Text>
+            </StackItem>
+            <Text type="supporting">{String(files.filter((f) => f.path.startsWith(`${k.path}/`)).length)}</Text>
+          </HStack>
+          <VStack className="brain-indent">{render(k, depth + 1)}</VStack>
         </details>
       )
     );
   };
-  return <div className="col" style={{ gap: 0 }}>{render(root, 0)}</div>;
+  return <VStack>{render(root, 0)}</VStack>;
 }
 
 function Viewer({ file, path, go }: { file?: BrainFile; path: string; go: (p: string) => void }) {
@@ -295,26 +319,22 @@ function Viewer({ file, path, go }: { file?: BrainFile; path: string; go: (p: st
   const { meta, body } = file.content ? parse(file.content) : { meta: {}, body: "" };
   const chips = Object.entries(meta).filter(([k, v]) => k !== "id" && k !== "generated" && (typeof v !== "string" || v.length < 40));
   return (
-    <article className="col" style={{ gap: 12, minWidth: 0 }}>
-      <div className="col" style={{ gap: 6 }}>
-        <span className="caption muted mono">{path}</span>
-        <span className="caption muted">
-          Written {ago(file.modified).toLowerCase()} · {when(file.modified)} · {kb(file.bytes)}
-        </span>
+    <VStack as="article" gap={3}>
+      <VStack gap={1.5}>
+        <Text type="supporting" className="mono">{path}</Text>
+        <Text type="supporting">{`Written ${ago(file.modified).toLowerCase()} · ${when(file.modified)} · ${kb(file.bytes)}`}</Text>
         {!!chips.length && (
-          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <HStack gap={1.5} wrap="wrap">
             {chips.map(([k, v]) => (
-              <span key={k} className="chip">
-                {k}: {Array.isArray(v) ? v.join(", ") : typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? formatDateDMY(v.slice(0, 10)) : String(v)}
-              </span>
+              <Badge key={k} label={`${k}: ${Array.isArray(v) ? v.join(", ") : typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? formatDateDMY(v.slice(0, 10)) : String(v)}`} />
             ))}
-          </div>
+          </HStack>
         )}
-      </div>
+      </VStack>
       {file.content == null ? (
         <Empty text="This file stays on your PC (only Markdown is copied to the dashboard)." />
       ) : (
-        <div className="prose">
+        <section className="prose">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
@@ -332,8 +352,8 @@ function Viewer({ file, path, go }: { file?: BrainFile; path: string; go: (p: st
           >
             {body}
           </ReactMarkdown>
-        </div>
+        </section>
       )}
-    </article>
+    </VStack>
   );
 }

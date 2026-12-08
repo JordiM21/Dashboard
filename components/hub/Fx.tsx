@@ -12,6 +12,8 @@ import { getState } from "@/lib/hub/store";
 import { ACHIEVEMENTS } from "@/lib/hub/game";
 import { Badge } from "./game";
 import { spring } from "./ui";
+import { VStack } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
 
 interface Fly {
   id: number;
@@ -110,13 +112,13 @@ export function FxLayer() {
             <motion.span initial={{ rotate: -20, scale: 0.4 }} animate={{ rotate: 0, scale: 1 }} transition={spring.reward}>
               <Badge rarity={a.rarity} size={48} glyph={a.name[0]} />
             </motion.span>
-            <div className="col" style={{ gap: 2 }}>
-              <span className="label" style={{ color: a.rarity === "legendary" ? "var(--gold)" : a.rarity === "epic" ? "var(--epic)" : "var(--accent)" }}>
+            <VStack gap={0.5}>
+              <Text type="label" color="inherit" style={{ color: a.rarity === "legendary" ? "var(--gold)" : a.rarity === "epic" ? "var(--epic)" : "var(--accent)" }}>
                 {a.rarity} achievement
-              </span>
-              <span className="headline">{a.name}</span>
-              <span className="callout muted">{a.unlock}</span>
-            </div>
+              </Text>
+              <Text weight="semibold">{a.name}</Text>
+              <Text color="secondary">{a.unlock}</Text>
+            </VStack>
           </motion.div>
         )}
       </AnimatePresence>
@@ -132,10 +134,10 @@ export function FxLayer() {
           >
             <motion.div className="card col" style={{ alignItems: "center", padding: 32, boxShadow: "var(--e3), 0 0 48px color-mix(in srgb, var(--gold) 50%, transparent)" }} initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={spring.reward}>
               <Badge rarity="legendary" size={88} />
-              <span className="label" style={{ color: "var(--gold)" }}>
+              <Text type="label" color="inherit" style={{ color: "var(--gold)" }}>
                 Legendary
-              </span>
-              <span className="display-l">Boss defeated</span>
+              </Text>
+              <Heading level={2} type="display-2">Boss defeated</Heading>
             </motion.div>
           </motion.div>
         )}

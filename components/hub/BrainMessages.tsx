@@ -14,6 +14,13 @@ import { useAuth } from "@/lib/firebase/AuthContext";
 import { byTime, MESSAGES, unprocessed, waitingOnJordi, type BrainMessage } from "@/lib/hub/brainMessages";
 import { sfx } from "@/lib/hub/sound";
 import { formatDateDMY, nowIso, uid } from "@/lib/hub/util";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 
 export function useBrainMessages(): BrainMessage[] | null {
   const { user } = useAuth();
@@ -46,7 +53,7 @@ export default function BrainMessages() {
   const [to, setTo] = useState<string | null | "next">("next"); // a question's id, a free message (null), or the oldest open question
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
-  const scroller = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
   const all = useMemo(() => ms ?? [], [ms]);
@@ -106,31 +113,33 @@ export default function BrainMessages() {
   };
 
   return (
-    <section className="card span-12 msgs" aria-label="Messages with Claude">
-      <header className="msgs-head">
-        <span className="msgs-avatar"><Brain size={20} weight="duotone" /></span>
-        <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-          <span className="headline">Claude</span>
-          <span className="caption muted">{awaiting ? `Will read ${awaiting === 1 ? "your message" : `your ${awaiting} messages`} on the next scheduled run` : "Asks and reads replies on every scheduled run"}</span>
-        </div>
-        {open.length > 0 && <span className="chip warning">{open.length} to answer</span>}
-      </header>
+    <Card padding={0} className="msgs" aria-label="Messages with Claude">
+      <HStack as="header" className="msgs-head" gap={3} vAlign="center">
+        <HStack className="msgs-avatar"><Brain size={20} weight="duotone" /></HStack>
+        <StackItem size="fill">
+          <VStack gap={0}>
+            <Heading level={2}>Claude</Heading>
+            <Text type="supporting">{awaiting ? `Will read ${awaiting === 1 ? "your message" : `your ${awaiting} messages`} on the next scheduled run` : "Asks and reads replies on every scheduled run"}</Text>
+          </VStack>
+        </StackItem>
+        {open.length > 0 && <Badge variant="warning" label={`${open.length} to answer`} />}
+      </HStack>
 
-      <div className="msgs-scroll" ref={scroller} role="log" aria-live="polite" aria-label="Conversation">
+      <section className="msgs-scroll" ref={scroller} role="log" aria-live="polite" aria-label="Conversation">
         {!ms ? (
-          <div className="skeleton" style={{ height: 120, width: "100%" }} />
+          <Skeleton height={120} />
         ) : !all.length ? (
-          <p className="msgs-empty">Claude&apos;s questions about your priorities land here after each scheduled run. Answer once and it stays on record.</p>
+          <Text className="msgs-empty" color="secondary">Claude’s questions about your priorities land here after each scheduled run. Answer once and it stays on record.</Text>
         ) : (
-          <div className="msgs-inner">
+          <ol className="msgs-inner">
             <AnimatePresence initial={false}>
               {shown.map((m, i) => {
                 const prev = shown[i - 1];
                 const newDay = !prev || prev.at.slice(0, 10) !== m.at.slice(0, 10);
                 const quote = m.replyTo && prev?.id !== m.replyTo ? byId.get(m.replyTo) : null;
                 return (
-                  <motion.div key={m.id} layout="position" className="msg-row">
-                    {newDay && <span className="msgs-day">{dayLabel(m.at)}</span>}
+                  <motion.li key={m.id} layout="position" className="msg-row">
+                    {newDay && <Text className="msgs-day" type="supporting" size="xsm">{dayLabel(m.at)}</Text>}
                     <motion.div className="msg" data-from={m.from} {...arrive} transition={reduce ? { duration: 0 } : arrive.transition}>
                       {m.from === "claude" && m.ask ? (
                         <QuestionCard
@@ -142,88 +151,90 @@ export default function BrainMessages() {
                         />
                       ) : (
                         <>
-                          {quote && <span className="msg-quote">↪ {quote.text}</span>}
-                          <div className="bubble">{m.text}</div>
+                          {quote && <Text className="msg-quote" type="supporting" maxLines={1}>{`↪ ${quote.text}`}</Text>}
+                          <p className="bubble">{m.text}</p>
                           <Receipt m={m} isLast={i === shown.length - 1} />
                         </>
                       )}
                     </motion.div>
-                  </motion.div>
+                  </motion.li>
                 );
               })}
               {incoming && (
-                <motion.div key="typing" className="msg" data-from="claude" {...arrive} exit={{ opacity: 0, scale: 0.9 }} aria-label="Claude is writing">
-                  <div className="msg-typing"><span /><span /><span /></div>
-                </motion.div>
+                <motion.li key="typing" className="msg" data-from="claude" {...arrive} exit={{ opacity: 0, scale: 0.9 }} aria-label="Claude is writing">
+                  <p className="msg-typing"><i /><i /><i /></p>
+                </motion.li>
               )}
             </AnimatePresence>
-          </div>
+          </ol>
         )}
-      </div>
+      </section>
 
       <form className="msgs-composer" onSubmit={(e) => (e.preventDefault(), send(draft, target))}>
-        <div className="msgs-composer-inner">
+        <VStack className="msgs-composer-inner" gap={2}>
           <AnimatePresence initial={false} mode="popLayout">
             {target && (
               <motion.div key={target.id} className="msgs-replying" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}>
-                <span><b>Replying{openShown.length > 1 ? ` · ${openShown.indexOf(target) + 1} of ${openShown.length}` : ""}</b> · {target.about ?? target.text}</span>
-                <button type="button" className="icon-btn" aria-label="Send as a new message instead" title="Send as a new message instead" onClick={() => setTo(null)}>
-                  <X size={14} />
-                </button>
+                <Text size="sm" maxLines={1}>
+                  <b>{`Replying${openShown.length > 1 ? ` · ${openShown.indexOf(target) + 1} of ${openShown.length}` : ""}`}</b>{` · ${target.about ?? target.text}`}
+                </Text>
+                <IconButton size="sm" variant="ghost" label="Send as a new message instead" tooltip="Send as a new message instead" icon={<X />} onClick={() => setTo(null)} />
               </motion.div>
             )}
           </AnimatePresence>
-          {error && <span className="caption" role="alert" style={{ color: "var(--danger-ink)" }}>{error}</span>}
-          <div className="msgs-field">
+          {error && <Text size="sm" color="inherit" role="alert" style={{ color: "var(--color-text-error)" }}>{error}</Text>}
+          <HStack className="msgs-field" vAlign="end">
             <textarea ref={input} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} placeholder={target ? "Write your answer" : "Tell Claude something it should know"} aria-label="Message to Claude" />
             {draft.trim() && (
               <motion.button type="submit" className="msgs-send" aria-label="Send" data-sound="none" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} whileTap={{ scale: 0.88 }} transition={{ type: "spring", stiffness: 500, damping: 26 }}>
                 <ArrowUp size={16} weight="bold" />
               </motion.button>
             )}
-          </div>
-        </div>
+          </HStack>
+        </VStack>
       </form>
-    </section>
+    </Card>
   );
 }
 
 function QuestionCard({ m, answered, active, onOption, onReply }: { m: BrainMessage; answered: boolean; active: boolean; onOption: (o: string) => void; onReply: () => void }) {
   const state = m.closedAt ? "closed" : answered ? "done" : "open";
   return (
-    <div className="msg-card" data-target={active} data-state={state}>
-      <div className="msg-card-top">
-        <span className="msg-about grow">{m.about ?? "Question"}</span>
-        <span className="msg-meta" style={{ padding: 0, flex: "none" }}>{m.source ? `${m.source} · ` : ""}{time(m.at)}</span>
-      </div>
-      <div className="msg-text">{m.text}</div>
+    <VStack className="msg-card" gap={2} data-target={active} data-state={state}>
+      <HStack gap={2} vAlign="center">
+        <StackItem size="fill">
+          <Text type="label" color="accent">{m.about ?? "Question"}</Text>
+        </StackItem>
+        <Text type="supporting" size="xsm">{`${m.source ? `${m.source} · ` : ""}${time(m.at)}`}</Text>
+      </HStack>
+      <Text>{m.text}</Text>
       {state === "open" && (
-        <div className="msg-actions">
+        <HStack gap={1.5} wrap="wrap">
           {m.options?.map((o) => (
-            <button key={o} type="button" className="msg-option" data-sound="none" onClick={() => onOption(o)}>{o}</button>
+            <Button key={o} size="sm" variant="secondary" label={o} data-sound="none" onClick={() => onOption(o)} />
           ))}
-          <button type="button" className="msg-option" data-quiet={!!m.options?.length} onClick={onReply}>{m.options?.length ? "Something else" : "Reply"}</button>
-        </div>
+          <Button size="sm" variant={m.options?.length ? "ghost" : "secondary"} label={m.options?.length ? "Something else" : "Reply"} onClick={onReply} />
+        </HStack>
       )}
-      {state === "closed" && <span className="msg-meta" style={{ padding: 0 }}>No longer needed</span>}
-    </div>
+      {state === "closed" && <Text type="supporting" size="xsm">No longer needed</Text>}
+    </VStack>
   );
 }
 
 /** Under each of Jordi's messages: was it read, and what did Claude keep from it. */
 function Receipt({ m, isLast }: { m: BrainMessage; isLast: boolean }) {
-  if (m.from === "claude") return <span className="msg-meta">{m.source ? `${m.source} · ` : ""}{time(m.at)}</span>;
+  if (m.from === "claude") return <Text className="msg-meta" type="supporting" size="xsm">{`${m.source ? `${m.source} · ` : ""}${time(m.at)}`}</Text>;
   return (
     <>
       {m.readAt ? (
-        <span className="msg-meta">Read by Claude · {formatDateDMY(m.readAt.slice(0, 10))} {time(m.readAt)}</span>
+        <Text className="msg-meta" type="supporting" size="xsm">{`Read by Claude · ${formatDateDMY(m.readAt.slice(0, 10))} ${time(m.readAt)}`}</Text>
       ) : (
-        isLast && <span className="msg-meta">Delivered · {time(m.at)}</span>
+        isLast && <Text className="msg-meta" type="supporting" size="xsm">{`Delivered · ${time(m.at)}`}</Text>
       )}
       {m.learned && (
         <motion.span className="msg-learned" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
           <Check size={13} weight="bold" style={{ flex: "none", marginTop: 2 }} />
-          <span>Saved: {m.learned}</span>
+          <Text size="sm">{`Saved: ${m.learned}`}</Text>
         </motion.span>
       )}
     </>

@@ -14,6 +14,10 @@ import { bindings, comboOf, DIRS, KEY_ACTIONS, prettyCombo, WASD } from "@/lib/h
 import { sfx, sfxFor } from "@/lib/hub/sound";
 import { NAV } from "./Sidebar";
 import { Sheet } from "./ui";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Kbd } from "@astryxdesign/core/Kbd";
 
 type Dir = "up" | "down" | "left" | "right";
 const TARGETS = 'button:not([disabled]), a[href], [role="checkbox"], [role="option"], summary, select, [data-kbd]';
@@ -21,7 +25,7 @@ const TARGETS = 'button:not([disabled]), a[href], [role="checkbox"], [role="opti
 const typing = (el: Element | null) => !!el && ((el as HTMLElement).isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
 function scope(): HTMLElement | null {
-  const sheets = document.querySelectorAll<HTMLElement>(".sheet");
+  const sheets = document.querySelectorAll<HTMLElement>(".sheet, dialog[open]");
   return sheets[sheets.length - 1] ?? document.querySelector<HTMLElement>(".astryx-app-shell, .hub");
 }
 
@@ -72,7 +76,7 @@ function firstIn(list: HTMLElement[]): HTMLElement | null {
   const main = document.getElementById("main");
   const inView = list.filter((el) => {
     const r = el.getBoundingClientRect();
-    return r.top >= 60 && r.bottom <= innerHeight && (!main || main.contains(el) || el.closest(".sheet"));
+    return r.top >= 60 && r.bottom <= innerHeight && (!main || main.contains(el) || el.closest(".sheet, dialog[open]"));
   });
   return inView.sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top || x.getBoundingClientRect().left - y.getBoundingClientRect().left)[0] ?? list[0] ?? null;
 }
@@ -122,7 +126,7 @@ export default function KeyboardLayer({ run }: { run: (id: string) => void }) {
       if (e.defaultPrevented || e.isComposing) return;
       const active = document.activeElement;
       if (typing(active)) {
-        if (e.key === "Escape" && !document.querySelector(".palette, .sheet")) (active as HTMLElement).blur();
+        if (e.key === "Escape" && !document.querySelector(".palette, .sheet, dialog[open]")) (active as HTMLElement).blur();
         return;
       }
       if (document.querySelector(".palette, .menu")) return; // they own their keys
@@ -155,7 +159,7 @@ export default function KeyboardLayer({ run }: { run: (id: string) => void }) {
         return;
       }
       if (e.key === "Escape" && ref.current) return setTarget(null);
-      if (document.querySelector(".sheet")) return; // no macros under a sheet
+      if (document.querySelector(".sheet, dialog[open]")) return; // no macros under a sheet
 
       if (!mod && /^[0-9]$/.test(e.key)) {
         e.preventDefault();
@@ -205,30 +209,31 @@ export function CheatSheet({ open, onClose }: { open: boolean; onClose: () => vo
   ];
   return (
     <Sheet open={open} onClose={onClose} wide label="Keyboard shortcuts">
-      <h2 className="title">Keyboard</h2>
-      <div className="bento" style={{ gap: 24 }}>
-        <div className="span-5 col" style={{ gap: 6 }}>
-          <span className="label">Navigate</span>
+      <Grid columns={{ minWidth: 260, max: 2, repeat: "fit" }} gap={6}>
+        <VStack gap={1.5}>
+          <Text type="label" color="secondary">Navigate</Text>
           {nav.map(([k, l]) => (
-            <div key={l} className="row callout" style={{ minHeight: 30 }}>
-              <span className="grow">{l}</span>
-              <span className="kbd">{k}</span>
-            </div>
+            <HStack key={l} gap={2} vAlign="center">
+              <StackItem size="fill">
+                <Text>{l}</Text>
+              </StackItem>
+              <Kbd keys={k} />
+            </HStack>
           ))}
-        </div>
-        <div className="span-7 col" style={{ gap: 6 }}>
-          <span className="label">Quick actions</span>
+        </VStack>
+        <VStack gap={1.5}>
+          <Text type="label" color="secondary">Quick actions</Text>
           {KEY_ACTIONS.map((a) => (
-            <div key={a.id} className="row callout" style={{ minHeight: 30 }}>
-              <span className="grow">{a.label}</span>
-              <span className="kbd">{prettyCombo(keys[a.id])}</span>
-            </div>
+            <HStack key={a.id} gap={2} vAlign="center">
+              <StackItem size="fill">
+                <Text>{a.label}</Text>
+              </StackItem>
+              <Kbd keys={prettyCombo(keys[a.id])} />
+            </HStack>
           ))}
-        </div>
-      </div>
-      <p className="caption muted" style={{ margin: 0 }}>
-        Rebind any quick action in Settings → Keys.
-      </p>
+        </VStack>
+      </Grid>
+      <Text type="supporting" color="secondary">Rebind any quick action in Settings → Keys.</Text>
     </Sheet>
   );
 }

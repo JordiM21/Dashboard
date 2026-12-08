@@ -1,7 +1,7 @@
 "use client";
 
 /** Command palette (⌘K), quick-add (N) and toasts. */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Layer } from "./ui";
@@ -15,6 +15,12 @@ import { dismiss, toast, useToasts } from "@/lib/hub/fx";
 import { formatDateDMY, relDay, today } from "@/lib/hub/util";
 import { NAV } from "./Sidebar";
 import { useShell, useArea } from "./Shell";
+import { HStack } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
+import { Kbd } from "@astryxdesign/core/Kbd";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Token } from "@astryxdesign/core/Token";
+import { Button } from "@astryxdesign/core/Button";
 
 interface Cmd {
   id: string;
@@ -34,7 +40,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
   const live = useLive();
   const router = useRouter();
   const { inspect, quickAdd, planDay, settings } = useShell();
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -103,10 +109,10 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
       <AnimatePresence>
         {open && (
           <>
-            <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-            <motion.div className="palette" role="dialog" aria-label="Command palette" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }} transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}>
-              <div className="palette-input">
-                <MagnifyingGlass size={20} className="faint" />
+            <motion.section className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+            <motion.section className="palette" role="dialog" aria-label="Command palette" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }} transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}>
+              <HStack gap={2} vAlign="center" className="palette-input">
+                <Icon icon={MagnifyingGlass} color="secondary" />
                 <input
                   autoFocus
                   className="input-bare"
@@ -117,31 +123,30 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
                   aria-expanded
                   aria-controls="pal-list"
                 />
-                <span className="kbd">Esc</span>
-              </div>
-              <div className="palette-list" id="pal-list" role="listbox" ref={listRef}>
+                <Kbd keys="Esc" />
+              </HStack>
+              <section className="palette-list" id="pal-list" role="listbox" ref={listRef}>
                 {cmds.map((c, i) => {
                   const head = c.group !== lastGroup;
                   lastGroup = c.group;
                   return (
-                    <div key={c.group + c.id}>
-                      {head && <div className="pal-group label">{c.group}</div>}
+                    <Fragment key={c.group + c.id}>
+                      {head && <Text type="label" color="secondary" className="pal-group">{c.group}</Text>}
                       <button className="pal-item" role="option" aria-selected={i === sel} data-i={i} onMouseMove={() => setSel(i)} onClick={() => run(c)}>
                         {c.icon}
-                        <span className="grow truncate">{c.label}</span>
-                        {c.hint && <span className="faint caption">{c.hint}</span>}
+                        <Text className="grow truncate">{c.label}</Text>
+                        {c.hint && <Text type="supporting" color="secondary">{c.hint}</Text>}
                       </button>
-                    </div>
+                    </Fragment>
                   );
                 })}
-              </div>
-              <div className="pal-foot">
-                <span>Space to open</span>
-                <span>↑↓ to move</span>
-                <span>↵ to open</span>
-                <span>#area +project !1 @student tomorrow</span>
-              </div>
-            </motion.div>
+              </section>
+              <HStack gap={4} wrap="wrap" className="pal-foot">
+                <Text type="supporting" color="secondary">↑↓ to move</Text>
+                <Text type="supporting" color="secondary">↵ to open</Text>
+                <Text type="supporting" color="secondary">#area +project !1 @student tomorrow</Text>
+              </HStack>
+            </motion.section>
           </>
         )}
       </AnimatePresence>
@@ -207,8 +212,8 @@ export function QuickAdd({ value, onClose }: { value: string | null; onClose: ()
       <AnimatePresence>
         {value !== null && (
           <>
-            <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-            <motion.div className="palette" role="dialog" aria-label="Quick add" initial={{ opacity: 0, scale: 0.98, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }} transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}>
+            <motion.section className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+            <motion.section className="palette" role="dialog" aria-label="Quick add" initial={{ opacity: 0, scale: 0.98, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }} transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -218,29 +223,27 @@ export function QuickAdd({ value, onClose }: { value: string | null; onClose: ()
                   onClose();
                 }}
               >
-                <div className="palette-input">
-                  <Plus size={20} className="faint" />
+                <HStack gap={2} vAlign="center" className="palette-input">
+                  <Icon icon={Plus} color="secondary" />
                   <input autoFocus className="input-bare" placeholder="Capture anything… e.g. Call Mateo's mum tomorrow #let !1" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Escape" && onClose()} aria-label="Quick add" />
-                  <span className="kbd">↵</span>
-                </div>
+                  <Kbd keys="↵" />
+                </HStack>
               </form>
-              <div className="row" style={{ padding: "12px 18px", flexWrap: "wrap", minHeight: 48 }}>
+              <HStack gap={2} vAlign="center" wrap="wrap" className="qa-preview">
                 {p.chips.length === 0 ? (
-                  <span className="callout faint">
+                  <Text color="secondary">
                     {where === "tasks" ? "Becomes a task." : where === "today" ? "Becomes a task for today." : "Lands in the Inbox to sort later."} Add a date, #area, +project, !1–!3, @student, or start with /games to add to a Collection.
-                  </span>
+                  </Text>
                 ) : (
                   <>
                     {p.chips.map((c) => (
-                      <span key={c.kind + c.label} className="chip accent">
-                        {c.kind === "date" ? `${relDay(c.label)} · ${formatDateDMY(c.label)}` : c.label}
-                      </span>
+                      <Token key={c.kind + c.label} size="sm" color="blue" label={c.kind === "date" ? `${relDay(c.label)} · ${formatDateDMY(c.label)}` : c.label} />
                     ))}
-                    <span className="callout muted truncate">{p.title}</span>
+                    <Text color="secondary" className="truncate">{p.title}</Text>
                   </>
                 )}
-              </div>
-            </motion.div>
+              </HStack>
+            </motion.section>
           </>
         )}
       </AnimatePresence>
@@ -251,24 +254,26 @@ export function QuickAdd({ value, onClose }: { value: string | null; onClose: ()
 export function Toasts() {
   const toasts = useToasts();
   return (
-    <div className="toasts" role="status" aria-live="polite">
+    <section className="toasts" role="status" aria-live="polite">
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
-          <motion.div key={t.id} className="toast" layout initial={{ opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, transition: { duration: 0.14 } }} transition={{ type: "spring", stiffness: 500, damping: 40 }}>
-            <span className="truncate">{t.text}</span>
+          <motion.section key={t.id} className="toast" layout initial={{ opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, transition: { duration: 0.14 } }} transition={{ type: "spring", stiffness: 500, damping: 40 }}>
+            <Text color="inherit" className="truncate">{t.text}</Text>
             {t.undo && (
-              <button
+              <Button
+                size="sm"
+                variant="ghost"
+                label="Undo"
+                className="toast-undo"
                 onClick={() => {
                   t.undo!();
                   dismiss(t.id);
                 }}
-              >
-                Undo
-              </button>
+              />
             )}
-          </motion.div>
+          </motion.section>
         ))}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }

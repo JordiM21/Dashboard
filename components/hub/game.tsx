@@ -7,12 +7,16 @@ import { Fire, Lightning, Skull, Crown } from "@phosphor-icons/react";
 import type { Rarity } from "@/lib/hub/game";
 import { onFx } from "@/lib/hub/fx";
 import { spring } from "./ui";
+import { formatDateDMY } from "@/lib/hub/util";
+import { HStack } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
+import { Token } from "@astryxdesign/core/Token";
 
 export function LevelRing({ pct, level, size = 72, stroke = 6, glow, children }: { pct: number; level: number; size?: number; stroke?: number; glow?: boolean; children?: React.ReactNode }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
-    <div className="level-ring" style={{ width: size, height: size }} data-glow={glow} aria-label={`Level ${level}, ${Math.round(pct * 100)}% to next`}>
+    <figure className="level-ring" style={{ width: size, height: size, margin: 0 }} data-glow={glow} aria-label={`Level ${level}, ${Math.round(pct * 100)}% to next`}>
       <svg width={size} height={size} aria-hidden>
         <circle className="ring-track" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} />
         <circle className="ring-fill" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.max(0.02, pct))} />
@@ -24,20 +28,20 @@ export function LevelRing({ pct, level, size = 72, stroke = 6, glow, children }:
           </motion.span>
         </AnimatePresence>
       )}
-    </div>
+    </figure>
   );
 }
 
 export function StreakDots({ week }: { week: { date: string; state: string }[] }) {
   const L = ["M", "T", "W", "T", "F", "S", "S"];
   return (
-    <div className="row" style={{ justifyContent: "space-between" }}>
+    <HStack gap={1} vAlign="center" style={{ justifyContent: "space-between" }}>
       {week.map((d, i) => (
-        <span key={d.date} className="sday" data-s={d.state} title={`${d.date} · ${d.state}`}>
+        <Text key={d.date} className="sday" data-s={d.state} aria-label={`${formatDateDMY(d.date)} · ${d.state}`}>
           {L[i]}
-        </span>
+        </Text>
       ))}
-    </div>
+    </HStack>
   );
 }
 
@@ -73,7 +77,7 @@ export function Badge({ rarity, locked, size = 52, glyph }: { rarity: Rarity; lo
 }
 
 export function XpChip({ amount }: { amount: number }) {
-  return <span className="xp-chip">+{amount} XP</span>;
+  return <Text className="xp-chip">+{amount} XP</Text>;
 }
 
 /** Boss HP bar: remaining gap in epic, phase markers at 25/50/75. */
@@ -91,14 +95,14 @@ export function BossHp({ pct, label }: { pct: number; label?: string }) {
     []
   );
   return (
-    <div style={{ position: "relative" }}>
-      <div className="boss-hp" role="progressbar" aria-label={label ?? "Boss HP"} aria-valuenow={Math.round((1 - pct) * 100)}>
+    <figure style={{ position: "relative", margin: 0 }}>
+      <figure className="boss-hp" style={{ margin: 0 }} role="progressbar" aria-label={label ?? "Boss HP"} aria-valuenow={Math.round((1 - pct) * 100)}>
         <i style={{ width: `${Math.max(0, (1 - pct) * 100)}%` }} />
         {[25, 50, 75].map((p) => (
           <span key={p} className="phase" style={{ left: `${p}%` }} />
         ))}
         <AnimatePresence>{flash > 0 && <motion.span key={flash} className="boss-flash" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 0.5 }} />}</AnimatePresence>
-      </div>
+      </figure>
       <AnimatePresence>
         {dmg && (
           <motion.span key={dmg.id} className="dmg" style={{ right: 8, top: -6 }} initial={{ y: 0, opacity: 1 }} animate={{ y: -28, opacity: 0 }} transition={{ duration: 0.8 }}>
@@ -106,15 +110,13 @@ export function BossHp({ pct, label }: { pct: number; label?: string }) {
           </motion.span>
         )}
       </AnimatePresence>
-    </div>
+    </figure>
   );
 }
 
 export function PhaseBanner({ pct }: { pct: number }) {
   const phase = pct >= 0.75 ? 4 : pct >= 0.5 ? 3 : pct >= 0.25 ? 2 : 1;
   return (
-    <span className="chip" style={{ borderColor: "color-mix(in srgb, var(--epic) 45%, transparent)", color: "var(--epic)" } as CSSProperties}>
-      <Skull size={13} weight="duotone" /> Phase {phase}
-    </span>
+    <Token size="sm" color="purple" icon={<Skull weight="duotone" />} label={`Phase ${phase}`} />
   );
 }

@@ -4,12 +4,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ImageSquare, UploadSimple, Trash, Link as LinkIcon, X } from "@phosphor-icons/react";
+import { ImageSquare, UploadSimple, Trash, Link as LinkIcon } from "@phosphor-icons/react";
 import { resizeImageFile } from "@/lib/imageResize";
 import { toast } from "@/lib/hub/fx";
 import { useHub } from "@/lib/hub/store";
 import { useLive } from "@/lib/hub/live";
 import { ICONS, IconByName, Layer } from "./ui";
+import { HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Token } from "@astryxdesign/core/Token";
 
 export const SWATCHES = ["#FF6B4A", "#FFB020", "#30C48D", "#2FC9A0", "#14B8C4", "#3AA0FF", "#5E5CE6", "#8F7CFF", "#B26BFF", "#E86FD8", "#FF5C9A", "#8C9AA8"];
 
@@ -47,7 +53,7 @@ async function fileToCover(file: File): Promise<string> {
 /* ---------------------------------------------------------------- popover */
 
 export function Popover({ anchor, open, onClose, children, width = 320 }: { anchor: HTMLElement | null; open: boolean; onClose: () => void; children: ReactNode; width?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   useLayoutEffect(() => {
     if (!open || !anchor) return;
@@ -79,7 +85,7 @@ export function Popover({ anchor, open, onClose, children, width = 320 }: { anch
     <Layer open={open}>
       <AnimatePresence>
         {open && (
-          <motion.div
+          <motion.section
             ref={ref}
             className="menu popover"
             role="dialog"
@@ -90,11 +96,11 @@ export function Popover({ anchor, open, onClose, children, width = 320 }: { anch
             transition={{ type: "spring", stiffness: 500, damping: 38 }}
           >
             {children}
-          </motion.div>
+          </motion.section>
         )}
       </AnimatePresence>
     </Layer>,
-    document.body
+    anchor?.closest("dialog") ?? document.body
   );
 }
 
@@ -113,28 +119,28 @@ export function IconPicker({ icon, color, onIcon, onColor, size = 40, label = "C
       <Popover anchor={btn.current} open={open} onClose={() => setOpen(false)}>
         {onColor && (
           <>
-            <div className="label" style={{ padding: "6px 6px 8px" }}>Colour</div>
-            <div className="row" style={{ flexWrap: "wrap", gap: 6, padding: "0 6px 10px" }}>
+            <Text type="label" color="secondary">Colour</Text>
+            <HStack gap={1.5} wrap="wrap">
               {SWATCHES.map((c) => (
                 <button key={c} className="swatch" aria-label={c} aria-pressed={c.toLowerCase() === color?.toLowerCase()} style={{ background: c }} onClick={() => onColor(c)} />
               ))}
               <label className="swatch swatch-custom" title="Custom colour">
                 <input type="color" value={color ?? "#5E5CE6"} onChange={(e) => onColor(e.target.value.toUpperCase())} aria-label="Custom colour" />
               </label>
-            </div>
+            </HStack>
           </>
         )}
-        <div className="row" style={{ padding: "0 6px 6px" }}>
-          <span className="label grow">Icon</span>
-          <input className="input" style={{ height: 26, width: 130, fontSize: 12 }} placeholder="Filter…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        <div className="icon-grid">
+        <HStack gap={2} vAlign="center">
+          <StackItem size="fill">
+            <Text type="label" color="secondary">Icon</Text>
+          </StackItem>
+          <TextInput label="Filter icons" isLabelHidden size="sm" width={140} placeholder="Filter…" value={q} onChange={setQ} />
+        </HStack>
+        <section className="icon-grid">
           {names.map((n) => (
-            <button key={n} className="icon-btn" aria-pressed={n === icon} title={n} onClick={() => (onIcon(n), setOpen(false))} style={n === icon ? { background: "var(--accent-soft)", color: "var(--accent)" } : undefined}>
-              <IconByName name={n} size={18} />
-            </button>
+            <ToggleButton key={n} size="sm" isIconOnly label={n} icon={<IconByName name={n} size={18} />} isPressed={n === icon} onPressedChange={() => (onIcon(n), setOpen(false))} />
           ))}
-        </div>
+        </section>
       </Popover>
     </>
   );
@@ -162,14 +168,9 @@ export function TagInput({ value, onChange, suggest = [] }: { value: string[]; o
     setT("");
   };
   return (
-    <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
+    <HStack gap={1} wrap="wrap" vAlign="center">
       {value.map((v) => (
-        <span key={v} className="chip">
-          {v}
-          <button className="input-bare" style={{ display: "inline-flex", cursor: "pointer", color: "var(--text-3)" }} aria-label={`Remove tag ${v}`} onClick={() => onChange(value.filter((x) => x !== v))}>
-            <X size={10} />
-          </button>
-        </span>
+        <Token key={v} size="sm" label={v} onRemove={() => onChange(value.filter((x) => x !== v))} />
       ))}
       <input
         className="input-bare callout"
@@ -190,7 +191,7 @@ export function TagInput({ value, onChange, suggest = [] }: { value: string[]; o
           <option key={x} value={x} />
         ))}
       </datalist>
-    </div>
+    </HStack>
   );
 }
 
@@ -213,33 +214,26 @@ export function CoverPicker({ value, onChange, height = 160, compact }: { value?
   };
   const panel = (
     <Popover anchor={btn.current} open={open} onClose={() => setOpen(false)} width={340}>
-      <div className="label" style={{ padding: "6px 6px 8px" }}>Cover</div>
-      <div className="cover-grid">
+      <Text type="label" color="secondary">Cover</Text>
+      <section className="cover-grid">
         {GRADIENTS.map((g, i) => (
           <button key={i} aria-label={`Gradient ${i + 1}`} style={{ background: g }} onClick={() => (onChange(`gradient:${i}`), setOpen(false))} />
         ))}
-      </div>
+      </section>
       <form
-        className="row"
-        style={{ padding: "10px 6px 6px" }}
         onSubmit={(e) => {
           e.preventDefault();
           if (url.trim()) (onChange(url.trim()), setUrl(""), setOpen(false));
         }}
       >
-        <LinkIcon size={16} className="faint" />
-        <input className="input" style={{ height: 30 }} placeholder="Paste an image link" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <TextInput label="Image link" isLabelHidden size="sm" width="100%" startIcon={<LinkIcon />} placeholder="Paste an image link" value={url} onChange={setUrl} />
       </form>
-      <div className="row" style={{ padding: "4px 6px 6px" }}>
-        <button className="btn btn-sm grow" onClick={() => file.current?.click()}>
-          <UploadSimple size={14} /> Upload image
-        </button>
-        {value && (
-          <button className="btn btn-sm btn-danger" onClick={() => (onChange(undefined), setOpen(false))}>
-            <Trash size={14} /> Remove
-          </button>
-        )}
-      </div>
+      <HStack gap={2}>
+        <StackItem size="fill">
+          <Button size="sm" variant="secondary" width="100%" icon={<UploadSimple />} label="Upload image" onClick={() => file.current?.click()} />
+        </StackItem>
+        {value && <Button size="sm" variant="destructive" icon={<Trash />} label="Remove" onClick={() => (onChange(undefined), setOpen(false))} />}
+      </HStack>
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
     </Popover>
   );
@@ -247,14 +241,12 @@ export function CoverPicker({ value, onChange, height = 160, compact }: { value?
   if (!value || compact)
     return (
       <>
-        <button ref={btn} className="btn btn-sm btn-ghost" onClick={() => setOpen(!open)}>
-          <ImageSquare size={14} /> {compact ? (value ? "Change" : "Add photo") : "Add cover"}
-        </button>
+        <Button ref={btn} size="sm" variant="ghost" icon={<ImageSquare />} label={compact ? (value ? "Change" : "Add photo") : "Add cover"} onClick={() => setOpen(!open)} />
         {panel}
       </>
     );
   return (
-    <div
+    <figure
       className="cover"
       style={{ height, background: coverCss(value) }}
       onDragOver={(e) => e.preventDefault()}
@@ -263,10 +255,8 @@ export function CoverPicker({ value, onChange, height = 160, compact }: { value?
         upload(e.dataTransfer.files[0]);
       }}
     >
-      <button ref={btn} className="cover-btn" onClick={() => setOpen(!open)}>
-        <ImageSquare size={14} /> Change cover
-      </button>
+      <Button ref={btn} size="sm" variant="secondary" className="cover-btn" icon={<ImageSquare />} label="Change cover" onClick={() => setOpen(!open)} />
       {panel}
-    </div>
+    </figure>
   );
 }

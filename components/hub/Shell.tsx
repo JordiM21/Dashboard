@@ -29,7 +29,9 @@ import { FxLayer } from "./Fx";
 import { MenuProvider, AreaDot, Layer, useDropdown } from "./ui";
 import { Plus, CaretDown, X } from "@phosphor-icons/react";
 import { AppShell } from "@astryxdesign/core/AppShell";
-import { Layout, LayoutContent, LayoutPanel, HStack } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -115,23 +117,23 @@ export default function Shell({ children }: { children: ReactNode }) {
 
 function BootSkeleton() {
   return (
-    <div className="hub boot">
-      <aside className="sidebar">
+    <section className="hub boot">
+      <VStack as="aside" className="sidebar" gap={3} padding={3}>
         {Array.from({ length: 9 }, (_, i) => (
-          <div key={i} className="skeleton" style={{ height: 24, margin: "6px 4px" }} />
+          <Skeleton key={i} height={24} />
         ))}
-      </aside>
+      </VStack>
       <main className="main">
-        <div className="canvas">
-          <div className="skeleton" style={{ height: 44, width: 340, marginBottom: 28 }} />
-          <div className="bento">
-            <div className="skeleton span-8" style={{ height: 220, borderRadius: 20 }} />
-            <div className="skeleton span-4" style={{ height: 220, borderRadius: 20 }} />
-          </div>
-        </div>
+        <VStack gap={6} padding={8}>
+          <Skeleton height={44} width={340} />
+          <Grid columns={{ minWidth: 280, max: 2, repeat: "fit" }} gap={4}>
+            <Skeleton height={220} />
+            <Skeleton height={220} />
+          </Grid>
+        </VStack>
       </main>
       <aside className="right" />
-    </div>
+    </section>
   );
 }
 
@@ -194,7 +196,7 @@ function Ready({ children }: { children: ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPal((v) => !v);
-      } else if (e.key === "Escape" && rec && !pal && qa === null && !document.querySelector(".sheet, .kbd-ring") && !isTyping(e)) {
+      } else if (e.key === "Escape" && rec && !pal && qa === null && !document.querySelector(".sheet, dialog[open], .kbd-ring") && !isTyping(e)) {
         setRec(null);
       }
     };
@@ -270,7 +272,7 @@ function Ready({ children }: { children: ReactNode }) {
       <Ctx.Provider value={ctx}>
         <MenuProvider>
           {mobile ? (
-            <div className="hub hub-mobile" data-inspector={rec ? "open" : "closed"}>
+            <section className="hub hub-mobile" data-inspector={rec ? "open" : "closed"}>
               <main className="main" id="main">
                 {children}
               </main>
@@ -281,7 +283,7 @@ function Ready({ children }: { children: ReactNode }) {
               </Layer>
               <MoreSheet open={more} onClose={() => setMore(false)} onSearch={() => setPal(true)} onSettings={() => setSettings(true)} />
               {s.settings.game !== "off" && <PlayerSheet open={player} onClose={() => setPlayer(false)} />}
-            </div>
+            </section>
           ) : (
             <AppShell sideNav={<Sidebar rail={sb === "rail"} />} mobileNav={false} variant="elevated">
               <Layout
@@ -294,7 +296,7 @@ function Ready({ children }: { children: ReactNode }) {
                   <LayoutPanel width={rec ? 440 : dock === "rail" ? 72 : 300} padding={0} isScrollable={false} label="Player dock">
                     {/* ponytail: legacy Dock + Inspector keep their own frame until they move to Astryx. */}
                     <aside className="right hub-right" data-dock={dock} data-inspector={rec ? "open" : "closed"}>
-                      {s.settings.game !== "off" ? <Dock rail={dock === "rail" && !rec} /> : <div className="dock" />}
+                      {s.settings.game !== "off" ? <Dock rail={dock === "rail" && !rec} /> : <aside className="dock" />}
                       <Layer open={!!rec}>
                         <AnimatePresence>{rec && <Inspector key={rec.kind + rec.id} rec={rec} onClose={() => setRec(null)} />}</AnimatePresence>
                       </Layer>
@@ -312,7 +314,7 @@ function Ready({ children }: { children: ReactNode }) {
           <KeyboardLayer run={run} />
           <Toasts />
           {s.settings.game !== "off" && <FxLayer />}
-          <div id="hub-live" className="sr-only" aria-live="polite" />
+          <p id="hub-live" className="sr-only" aria-live="polite" />
         </MenuProvider>
       </Ctx.Provider>
     </MotionConfig>
@@ -331,13 +333,13 @@ export function Toolbar({ title, children, areas: aware = true }: { title: strin
   if (mobile)
     return (
       <header className="toolbar toolbar-mobile">
-        <div className="row" style={{ width: "100%" }}>
-          <span className="toolbar-title">{title}</span>
+        <HStack gap={2} vAlign="center" width="100%">
+          <Heading level={2} accessibilityLevel={1} className="toolbar-title">{title}</Heading>
           {aware && <AreaFilter area={area} areas={areas} />}
-          <span className="spacer" />
+          <StackItem size="fill" />
           {game && <PlayerChip onClick={player} />}
-        </div>
-        {children && <div className="toolbar-tools">{children}</div>}
+        </HStack>
+        {children && <HStack gap={2} vAlign="center" wrap="wrap" className="toolbar-tools">{children}</HStack>}
       </header>
     );
   return (

@@ -6,10 +6,10 @@
  * "First days of class" holds plans instead: ordered steps tied to a Library folder. Model: lib/hub/marketing.ts.
  */
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import Link from "next/link";
+import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, ArrowUp, Check, Copy, DotsThree, FileText, Folder, MagnifyingGlass, PencilSimple, Plus } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowUp, Check, Copy, DotsThree, FileText, Folder, PencilSimple, Plus } from "@phosphor-icons/react";
 import { useHub } from "@/lib/hub/store";
 import { useLive } from "@/lib/hub/live";
 import * as A from "@/lib/hub/actions";
@@ -20,6 +20,15 @@ import { uid } from "@/lib/hub/util";
 import type { PlanStep, Script, ScriptMessage, ScriptStage } from "@/lib/hub/types";
 import { Toolbar } from "../Shell";
 import { Empty, Fade, IconByName, Segmented, useDropdown } from "../ui";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Link } from "@astryxdesign/core/Link";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const arrive = { initial: { opacity: 0, y: 14, scale: 0.92 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { type: "spring", stiffness: 420, damping: 28 } } as const;
@@ -48,12 +57,9 @@ function CopyBtn({ text, label = "Copy", what = "message", primary }: { text: st
       },
       () => toast("Couldn’t copy. Select the text instead.")
     );
-  return (
-    <button type="button" className={primary ? "btn btn-primary" : "mk-copy"} data-done={done} data-icon-only={!label} disabled={!text} aria-label={label ? undefined : `Copy ${what}`} title={label ? undefined : `Copy ${what}`} data-sound="none" onClick={run}>
-      {done ? <Check size={14} weight="bold" /> : <Copy size={14} />}
-      {label && <span>{done ? "Copied" : label}</span>}
-    </button>
-  );
+  const icon = done ? <Check weight="bold" /> : <Copy />;
+  if (!label) return <IconButton className="mk-copy" data-done={done} size="sm" variant="ghost" label={`Copy ${what}`} tooltip={`Copy ${what}`} icon={icon} isDisabled={!text} data-sound="none" onClick={run} />;
+  return <Button className={primary ? undefined : "mk-copy"} data-done={done} size="sm" variant={primary ? "primary" : "ghost"} icon={icon} label={done ? "Copied" : label} isDisabled={!text} data-sound="none" onClick={run} />;
 }
 
 export default function Marketing() {
@@ -87,56 +93,53 @@ export default function Marketing() {
   return (
     <>
       <Toolbar areas={false} title="Marketing">
-        <button className="btn" onClick={newMenu}>
-          <Plus size={14} /> Message
-        </button>
+        <Button icon={<Plus />} label="Message" onClick={newMenu} />
       </Toolbar>
-      <Fade className="canvas">
+      <Fade className="canvas mk-canvas">
         {!scripts.length ? (
           <Empty text="Your sales messages live here, so every parent gets the same answer. Start from the outline: opener, price, slots, link, objections, after payment and first days of class. You write the words." action="Add the outline" onAction={() => {
             const made = starterScripts().map((x) => A.addScript(x));
             setSel(made[0].id);
           }} />
         ) : (
-          <div className="mk" data-open={open}>
+          <section className="mk" data-open={open}>
             <nav className="mk-nav" aria-label="Saved messages">
-              <div className="row sb-search mk-search">
-                <MagnifyingGlass size={14} />
-                <input className="input-bare callout" type="search" placeholder="Search every message" aria-label="Search every message" value={q} onChange={(e) => setQ(e.target.value)} />
-              </div>
-              <div className="mk-list">
-                {n && !shown.length && <p className="caption muted" style={{ padding: "4px 8px" }}>Nothing says “{q.trim()}”.</p>}
+              <TextInput label="Search every message" isLabelHidden size="sm" width="100%" startIcon="search" type="search" placeholder="Search every message" value={q} onChange={setQ} />
+              <VStack className="mk-list" gap={4}>
+                {n && !shown.length && <Text type="supporting">{`Nothing says “${q.trim()}”.`}</Text>}
                 {STAGES.map((g) => {
                   const here = shown.filter((x) => x.stage === g.id);
                   if (n && !here.length) return null;
                   return (
-                    <section key={g.id} className="mk-group">
-                      <div className="mk-group-head">
-                        <span className="label grow">{g.label}</span>
-                        <button className="icon-btn" aria-label={`New in ${g.label}`} title={`New in ${g.label}`} onClick={() => create(g.id)}>
-                          <Plus size={14} />
-                        </button>
-                      </div>
-                      {!here.length && <button className="mk-hint caption" onClick={() => create(g.id)}>{g.empty}</button>}
+                    <VStack as="section" key={g.id} gap={0.5}>
+                      <HStack gap={1} vAlign="center">
+                        <StackItem size="fill">
+                          <Text type="label" color="secondary">{g.label}</Text>
+                        </StackItem>
+                        <IconButton size="sm" variant="ghost" label={`New in ${g.label}`} tooltip={`New in ${g.label}`} icon={<Plus />} onClick={() => create(g.id)} />
+                      </HStack>
+                      {!here.length && <Button size="sm" variant="ghost" className="mk-hint" label={g.empty} onClick={() => create(g.id)} />}
                       {here.map((x) => {
                         const text = copyText(x);
                         return (
-                          <div key={x.id} className="mk-row" aria-current={current?.id === x.id}>
-                            <button className="mk-row-main" onClick={() => pick(x.id)}>
-                              <span className="truncate" style={{ fontWeight: 500 }}>{x.title || "Untitled"}</span>
-                              <span className="caption muted truncate">{text.replace(/\s+/g, " ") || "Nothing written yet"}</span>
-                            </button>
+                          <HStack key={x.id} className="mk-row" gap={1} vAlign="center" aria-current={current?.id === x.id}>
+                            <StackItem size="fill">
+                              <VStack as="button" className="mk-row-main" gap={0} onClick={() => pick(x.id)}>
+                                <Text weight="medium" maxLines={1}>{x.title || "Untitled"}</Text>
+                                <Text type="supporting" maxLines={1}>{text.replace(/\s+/g, " ") || "Nothing written yet"}</Text>
+                              </VStack>
+                            </StackItem>
                             {text && <CopyBtn text={text} label="" what={x.title || "message"} />}
-                          </div>
+                          </HStack>
                         );
                       })}
-                    </section>
+                    </VStack>
                   );
                 })}
-              </div>
+              </VStack>
             </nav>
             {current && <Detail key={current.id} x={current} focusTitle={fresh === current.id} onBack={() => setOpen(false)} onDuplicate={(id) => pick(id)} />}
-          </div>
+          </section>
         )}
       </Fade>
     </>
@@ -157,12 +160,11 @@ function Detail({ x, focusTitle, onBack, onDuplicate }: { x: Script; focusTitle:
       { label: "Delete", danger: true, onClick: () => A.archive("scripts", x.id, `Deleted “${x.title || "Untitled"}”`) },
     ]);
   return (
-    <section className="card msgs mk-detail" aria-label={x.title || "Untitled"}>
-      <header className="msgs-head mk-head">
-        <button className="icon-btn mk-back" aria-label="Back to the list" onClick={onBack}>
-          <ArrowLeft size={18} />
-        </button>
-        <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+    <Card padding={0} className="msgs mk-detail" aria-label={x.title || "Untitled"}>
+      <HStack as="header" className="msgs-head mk-head" gap={2} vAlign="center">
+        <IconButton className="mk-back" variant="ghost" label="Back to the list" icon={<ArrowLeft />} onClick={onBack} />
+        <StackItem size="fill">
+        <VStack gap={0}>
           <input
             ref={(el) => { if (el && focusTitle && !el.dataset.f) (el.dataset.f = "1"), el.focus(); }}
             className="input-bare headline"
@@ -171,15 +173,14 @@ function Detail({ x, focusTitle, onBack, onDuplicate }: { x: Script; focusTitle:
             aria-label="Title"
             onChange={(e) => A.updateScript(x.id, { title: e.target.value })}
           />
-          <span className="caption muted">{stageLabel(x.stage)}</span>
-        </div>
+          <Text type="supporting">{stageLabel(x.stage)}</Text>
+        </VStack>
+        </StackItem>
         <CopyBtn primary text={text} what={x.title || "message"} label={plan ? "Copy plan" : count > 1 ? `Copy all ${count}` : "Copy"} />
-        <button className="icon-btn" aria-label="More" onClick={menu}>
-          <DotsThree size={18} />
-        </button>
-      </header>
+        <IconButton variant="ghost" label="More" icon={<DotsThree />} onClick={menu} />
+      </HStack>
       {plan ? <Plan x={x} /> : <Conversation x={x} />}
-    </section>
+    </Card>
   );
 }
 
@@ -189,7 +190,7 @@ function Conversation({ x }: { x: Script }) {
   const [draft, setDraft] = useState("");
   const [side, setSide] = useState<ScriptMessage["from"]>("me");
   const [editing, setEditing] = useState<string | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLElement>(null);
   const seen = useRef(x.messages.length);
 
   useEffect(() => {
@@ -220,15 +221,15 @@ function Conversation({ x }: { x: Script }) {
 
   return (
     <>
-      <div className="msgs-scroll" ref={scroller} role="log" aria-label="Conversation">
+      <section className="msgs-scroll" ref={scroller} role="log" aria-label="Conversation">
         {!x.messages.length ? (
-          <p className="msgs-empty">Write what you send. If it answers a question, add the parent&apos;s question first with “Parent says”.</p>
+          <Text className="msgs-empty" color="secondary">Write what you send. If it answers a question, add the parent’s question first with “Parent says”.</Text>
         ) : (
-          <div className="msgs-inner">
+          <ol className="msgs-inner">
             <AnimatePresence initial={false}>
               {x.messages.map((m, i) => (
                 // data-from reuses the Brain thread's bubbles: left is the other person, right is Jordi.
-                <motion.div key={m.id} layout="position" className="msg mk-msg" data-from={m.from === "me" ? "jordi" : "claude"} {...arrive} transition={reduce ? { duration: 0 } : arrive.transition}>
+                <motion.li key={m.id} layout="position" className="msg mk-msg" data-from={m.from === "me" ? "jordi" : "claude"} {...arrive} transition={reduce ? { duration: 0 } : arrive.transition}>
                   {editing === m.id ? (
                     <textarea
                       autoFocus
@@ -246,27 +247,23 @@ function Conversation({ x }: { x: Script }) {
                       }}
                     />
                   ) : (
-                    <div className="bubble">{m.text}</div>
+                    <p className="bubble">{m.text}</p>
                   )}
-                  <div className="mk-acts">
+                  <HStack className="mk-acts" gap={0.5} vAlign="center">
                     {m.from === "me" && <CopyBtn text={m.text} />}
-                    <button className="icon-btn mk-more" aria-label="Edit message" title="Edit" onClick={() => setEditing(m.id)}>
-                      <PencilSimple size={14} />
-                    </button>
-                    <button className="icon-btn mk-more" aria-label="More for this message" title="Move, switch side, delete" onClick={(e) => menu(e, m, i)}>
-                      <DotsThree size={16} />
-                    </button>
-                  </div>
-                </motion.div>
+                    <IconButton className="mk-more" size="sm" variant="ghost" label="Edit message" tooltip="Edit" icon={<PencilSimple />} onClick={() => setEditing(m.id)} />
+                    <IconButton className="mk-more" size="sm" variant="ghost" label="More for this message" tooltip="Move, switch side, delete" icon={<DotsThree />} onClick={(e) => menu(e, m, i)} />
+                  </HStack>
+                </motion.li>
               ))}
             </AnimatePresence>
-          </div>
+          </ol>
         )}
-      </div>
+      </section>
       <form className="msgs-composer" onSubmit={(e) => (e.preventDefault(), send())}>
-        <div className="msgs-composer-inner">
+        <VStack className="msgs-composer-inner" gap={2}>
           <Segmented label="Who says this" size="sm" value={side} onChange={setSide} options={[{ value: "me", label: "I say" }, { value: "them", label: "Parent says" }]} />
-          <div className="msgs-field">
+          <HStack className="msgs-field" vAlign="end">
             <textarea
               rows={1}
               value={draft}
@@ -282,8 +279,8 @@ function Conversation({ x }: { x: Script }) {
                 <ArrowUp size={16} weight="bold" />
               </motion.button>
             )}
-          </div>
-        </div>
+          </HStack>
+        </VStack>
       </form>
     </>
   );
@@ -313,43 +310,45 @@ function Plan({ x }: { x: Script }) {
     ]);
 
   return (
-    <div className="mk-plan">
-      <div className="mk-plan-inner">
-        <section className="tile col" style={{ gap: 8 }} aria-label="Library folder">
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <Folder size={16} className="faint" />
-            <span className="headline grow truncate">{folder?.name ?? "No Library folder yet"}</span>
-            {live.folders.length > 0 && <button className="btn btn-sm" onClick={folderMenu}>{folder ? "Change" : "Link folder"}</button>}
-            <Link className="btn btn-sm btn-ghost" href={folder ? `/library?folder=${folder.id}` : "/library"}>Open Library</Link>
-          </div>
-          {folder && !files.length && <span className="caption muted">Empty folder. Upload the class materials from the Library.</span>}
-          {files.map((f) => (
-            <a key={f.id} className="brain-row" href={`/api/resources/files/${f.id}/content`} target="_blank" rel="noreferrer">
-              <FileText size={14} />
-              <span className="grow truncate">{f.title}</span>
-            </a>
-          ))}
-        </section>
+    <section className="mk-plan">
+      <VStack className="mk-plan-inner" gap={4}>
+        <Card variant="muted" padding={4} aria-label="Library folder">
+          <VStack gap={2}>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Icon icon={Folder} size="sm" color="secondary" />
+              <StackItem size="fill">
+                <Heading level={3} maxLines={1}>{folder?.name ?? "No Library folder yet"}</Heading>
+              </StackItem>
+              {live.folders.length > 0 && <Button size="sm" variant="secondary" label={folder ? "Change" : "Link folder"} onClick={folderMenu} />}
+              <Button size="sm" variant="ghost" label="Open Library" href={folder ? `/library?folder=${folder.id}` : "/library"} as={NextLink} />
+            </HStack>
+            {folder && !files.length && <Text type="supporting">Empty folder. Upload the class materials from the Library.</Text>}
+            {files.map((f) => (
+              <HStack key={f.id} gap={2} vAlign="center">
+                <Icon icon={FileText} size="xsm" color="secondary" />
+                <Link href={`/api/resources/files/${f.id}/content`} target="_blank" rel="noreferrer">{f.title}</Link>
+              </HStack>
+            ))}
+          </VStack>
+        </Card>
 
         <ol className="mk-steps">
           {x.steps.map((p, i) => (
             <li key={p.id} className="mk-step">
-              <div className="row" style={{ gap: 8 }}>
-                <span className="mk-step-n" aria-hidden>{i + 1}</span>
-                <input className="input-bare headline grow" value={p.title} placeholder="Step title" aria-label="Step title" onChange={(e) => edit(p.id, { title: e.target.value })} />
+              <HStack gap={2} vAlign="center">
+                <Text className="mk-step-n" aria-hidden weight="semibold">{String(i + 1)}</Text>
+                <StackItem size="fill"><input className="input-bare headline" value={p.title} placeholder="Step title" aria-label="Step title" onChange={(e) => edit(p.id, { title: e.target.value })} /></StackItem>
                 <CopyBtn text={[p.title, p.text].filter(Boolean).join("\n")} what={p.title || "step"} />
-                <button className="icon-btn" aria-label={`More for ${p.title || "this step"}`} onClick={(e) => stepMenu(e, p, i)}>
-                  <DotsThree size={16} />
-                </button>
-              </div>
-              <textarea className="mk-step-text" value={p.text} placeholder="What happens, what to prepare, what to send" aria-label={`${p.title || "Step"} details`} onChange={(e) => edit(p.id, { text: e.target.value })} />
+                <IconButton size="sm" variant="ghost" label={`More for ${p.title || "this step"}`} icon={<DotsThree />} onClick={(e) => stepMenu(e, p, i)} />
+              </HStack>
+              <TextArea label={`${p.title || "Step"} details`} isLabelHidden rows={3} width="100%" value={p.text} placeholder="What happens, what to prepare, what to send" onChange={(v) => edit(p.id, { text: v })} />
             </li>
           ))}
         </ol>
-        <button className="btn" style={{ alignSelf: "flex-start" }} onClick={add}>
-          <Plus size={14} /> Add a day
-        </button>
-      </div>
-    </div>
+        <HStack>
+          <Button icon={<Plus />} label="Add a day" onClick={add} />
+        </HStack>
+      </VStack>
+    </section>
   );
 }

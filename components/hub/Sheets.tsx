@@ -1,7 +1,7 @@
 "use client";
 
 /** Compact sheets over the canvas: lesson log (30-second form), Plan my day, Settings. */
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/firebase/AuthContext";
@@ -18,6 +18,16 @@ import { toast } from "@/lib/hub/fx";
 import { CoverPicker, IconPicker, SWATCHES, coverCss } from "./Customize";
 import { useArea } from "./Shell";
 import { taskColor } from "./TaskRow";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Slider } from "@astryxdesign/core/Slider";
+import { Divider } from "@astryxdesign/core/Divider";
 
 export function PlanDaySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useHub();
@@ -55,16 +65,20 @@ export function PlanDaySheet({ open, onClose }: { open: boolean; onClose: () => 
     <button
       draggable
       onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)}
-      className="ev-card row"
-      style={{ "--c": taskColor(s, t), cursor: "grab" } as CSSProperties}
+      className="ev-card"
+      style={{ "--c": taskColor(s, t) } as CSSProperties}
       onClick={() => setPicked((p) => (side === "pool" ? [...p, t.id] : p.filter((x) => x !== t.id)))}
     >
-      <span className="grow truncate">{t.title}</span>
-      <span className="caption faint">
-        P{t.priority}
-        {t.due ? ` · due ${relDay(t.due).toLowerCase()}` : t.scheduled ? ` · ${relDay(t.scheduled).toLowerCase()}` : ""}
-        {t.status === "inbox" ? " · Inbox" : ""}
-      </span>
+      <HStack gap={2} vAlign="center">
+        <StackItem size="fill" style={{ minWidth: 0 }}>
+          <Text className="truncate" style={{ display: "block" }}>{t.title}</Text>
+        </StackItem>
+        <Text type="supporting" color="secondary" style={{ whiteSpace: "nowrap", flex: "none" }}>
+          P{t.priority}
+          {t.due ? ` · due ${relDay(t.due).toLowerCase()}` : t.scheduled ? ` · ${relDay(t.scheduled).toLowerCase()}` : ""}
+          {t.status === "inbox" ? " · Inbox" : ""}
+        </Text>
+      </HStack>
     </button>
   );
   const drop = (side: "pool" | "today") => ({
@@ -78,62 +92,66 @@ export function PlanDaySheet({ open, onClose }: { open: boolean; onClose: () => 
   });
 
   return (
-    <Sheet open={open} onClose={onClose} wide label="Plan my day">
-      <div className="row">
-        <div className="col grow" style={{ gap: 2 }}>
-          <h2 className="title">{day === t0 ? "Plan today" : "Plan tomorrow"}</h2>
-          <span className="callout muted">
-            Drag or click tasks in. Keep it to 7. Everything due by the end of this week is at the top. A plan made the night before earns +{XP.plan} XP and counts for tomorrow’s streak.
-          </span>
-        </div>
-        <Segmented label="Day" size="sm" value={day} onChange={setDay} options={[{ value: t0, label: "Today" }, { value: tmr, label: "Tomorrow" }]} />
-      </div>
-      <div className="bento" style={{ gap: 12 }}>
-        <div className="span-6 col">
-          <span className="label">Due this week · {soonCount}</span>
-          <div className="week-col" data-over={over === "pool"} style={{ minHeight: 360, maxHeight: 420, overflow: "auto", background: "var(--bg-raised)" }} {...drop("pool")}>
+    <Sheet open={open} onClose={onClose} wide label={day === t0 ? "Plan today" : "Plan tomorrow"}>
+      <HStack gap={4} vAlign="start">
+        <StackItem size="fill">
+          <Text color="secondary">Drag or click tasks in. Keep it to 7. Everything due by the end of this week is at the top. A plan made the night before earns +{XP.plan} XP and counts for tomorrow’s streak.</Text>
+        </StackItem>
+        <StackItem size="static">
+          <Segmented label="Day" size="sm" value={day} onChange={setDay} options={[{ value: t0, label: "Today" }, { value: tmr, label: "Tomorrow" }]} />
+        </StackItem>
+      </HStack>
+      <Grid columns={{ minWidth: 260, max: 2, repeat: "fit" }} gap={3}>
+        <VStack gap={2}>
+          <Text type="label" color="secondary">Due this week · {soonCount}</Text>
+          <section className="week-col plan-col" data-over={over === "pool"} {...drop("pool")}>
             {pool.map((t, i) => (
-              <div key={t.id} style={{ display: "contents" }}>
-                {i === soonCount && <span className="label" style={{ padding: "8px 2px 2px" }}>Everything else</span>}
+              <Fragment key={t.id}>
+                {i === soonCount && <Text type="label" color="secondary">Everything else</Text>}
                 <Row t={t} side="pool" />
-              </div>
+              </Fragment>
             ))}
-            {pool.length === 0 && <span className="callout faint">Nothing left to pull in.</span>}
-          </div>
-        </div>
-        <div className="span-6 col">
-          <div className="row">
-            <span className="label">{day === t0 ? "Today" : "Tomorrow"} · {chosen.length}/7</span>
-            <span className="spacer" />
-            <span className="caption muted">{Math.round(est / 6) / 10}h estimated</span>
-          </div>
-          <div className="week-col" data-over={over === "today"} style={{ minHeight: 360, maxHeight: 420, overflow: "auto", background: "var(--bg-raised)", outline: chosen.length > 7 ? "2px solid var(--warning)" : undefined }} {...drop("today")}>
+            {pool.length === 0 && <Text color="secondary">Nothing left to pull in.</Text>}
+          </section>
+        </VStack>
+        <VStack gap={2}>
+          <HStack gap={2}>
+            <StackItem size="fill">
+              <Text type="label" color="secondary">{day === t0 ? "Today" : "Tomorrow"} · {chosen.length}/7</Text>
+            </StackItem>
+            <Text type="supporting" color="secondary">{Math.round(est / 6) / 10}h estimated</Text>
+          </HStack>
+          <section className="week-col plan-col" data-over={over === "today"} data-full={chosen.length > 7 || undefined} {...drop("today")}>
             {chosen.map((t) => (
               <Row key={t.id} t={t} side="today" />
             ))}
-            {chosen.length === 0 && <span className="callout faint">Drop tasks here.</span>}
-          </div>
-        </div>
-      </div>
-      <div className="row">
-        {chosen.length > 7 && <span className="callout" style={{ color: "var(--warning-ink)" }}>More than 7 — Today will show the top 7.</span>}
-        <span className="spacer" />
-        <button className="btn btn-ghost" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          className="btn btn-primary"
+            {chosen.length === 0 && <Text color="secondary">Drop tasks here.</Text>}
+          </section>
+        </VStack>
+      </Grid>
+      <HStack gap={2} vAlign="center">
+        <StackItem size="fill">{chosen.length > 7 && <Text color="secondary">More than 7 — Today will show the top 7.</Text>}</StackItem>
+        <Button variant="ghost" label="Cancel" onClick={onClose} />
+        <Button
+          variant="primary"
+          label={day === t0 ? "Set today’s focus" : "Set tomorrow’s focus"}
           onClick={() => {
             A.planDay(picked, day);
             onClose();
           }}
-        >
-          {day === t0 ? "Set today’s focus" : "Set tomorrow’s focus"}
-        </button>
-      </div>
+        />
+      </HStack>
     </Sheet>
   );
 }
+
+/** Label on the left, control on the right: the settings form row. */
+const Field = ({ label, children }: { label: string; children: ReactNode }) => (
+  <HStack gap={4} vAlign="center" wrap="wrap">
+    <Text style={{ width: "calc(var(--spacing-12) * 3)", flex: "none" }}>{label}</Text>
+    {children}
+  </HStack>
+);
 
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useHub();
@@ -141,71 +159,55 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
   const [tab, setTab] = useState<"general" | "areas" | "keys" | "sound">("general");
   return (
     <Sheet open={open} onClose={onClose} wide label="Settings">
-      <div className="row">
-        <h2 className="title grow">Settings</h2>
-        <Segmented label="Settings section" size="sm" value={tab} onChange={setTab} options={[{ value: "general", label: "General" }, { value: "areas", label: "Areas" }, { value: "keys", label: "Keys" }, { value: "sound", label: "Sound" }]} />
-      </div>
-      <div style={{ minHeight: 380 }}>
+      <Segmented label="Settings section" size="sm" value={tab} onChange={setTab} options={[{ value: "general", label: "General" }, { value: "areas", label: "Areas" }, { value: "keys", label: "Keys" }, { value: "sound", label: "Sound" }]} />
+      <VStack gap={4} minHeight={380}>
         {tab === "general" && (
-          <div className="col" style={{ gap: 18 }}>
-            <div className="row" style={{ gap: 16 }}>
+          <>
+            <HStack gap={4} vAlign="center">
               <AvatarPicker />
-              <label className="field grow">
-                <span>Your name</span>
-                <input className="input" value={s.settings.ownerName} onChange={(e) => A.setSettings({ ownerName: e.target.value })} />
-              </label>
-            </div>
-            <div className="prop-grid" style={{ gridTemplateColumns: "140px 1fr", rowGap: 14 }}>
-              <span>Theme</span>
+              <StackItem size="fill">
+                <TextInput label="Your name" width="100%" value={s.settings.ownerName} onChange={(v) => A.setSettings({ ownerName: v })} />
+              </StackItem>
+            </HStack>
+            <Field label="Theme">
               <Segmented label="Theme" size="sm" value={s.settings.theme} onChange={(v) => A.setSettings({ theme: v })} options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
-              <span>Game layer</span>
+            </Field>
+            <Field label="Game layer">
               <Segmented label="Game layer" size="sm" value={s.settings.game} onChange={(v) => A.setSettings({ game: v })} options={[{ value: "full", label: "Full" }, { value: "subtle", label: "Subtle" }, { value: "off", label: "Off" }]} />
-              <span>Rest day</span>
-              <Select className="select" style={{ width: 200 }} value={s.settings.restDay} onChange={(e) => A.setSettings({ restDay: Number(e.target.value) })}>
+            </Field>
+            <Field label="Rest day">
+              <Select aria-label="Rest day" style={{ width: 200 }} value={s.settings.restDay} onChange={(e) => A.setSettings({ restDay: Number(e.target.value) })}>
                 {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => (
                   <option key={d} value={i}>
                     {d}
                   </option>
                 ))}
               </Select>
-            </div>
-            <p className="caption muted" style={{ margin: 0 }}>
-              Subtle drops confetti and bursts. Off hides the Dock and every reward — the app still works the same.
-            </p>
-            <hr className="divider" />
-            <div className="row">
-              <span className="callout muted grow">
-                {storeMode() === "demo" ? "You’re looking at demo data. Nothing here touches the live app." : `Signed in as ${user?.email}. Everything saves to your database and syncs across devices.`}
-              </span>
-              {storeMode() === "demo" && (
-                <button className="btn btn-sm" onClick={() => (resetStore(demoSeed), onClose())}>
-                  Reset demo
-                </button>
-              )}
-              {user && (
-                <button className="btn btn-sm" onClick={() => signOut(auth).then(() => location.assign("/login"))}>
-                  Sign out
-                </button>
-              )}
-            </div>
-          </div>
+            </Field>
+            <Text type="supporting" color="secondary">Subtle drops confetti and bursts. Off hides the Dock and every reward — the app still works the same.</Text>
+            <Divider />
+            <HStack gap={2} vAlign="center">
+              <StackItem size="fill">
+                <Text color="secondary">{storeMode() === "demo" ? "You’re looking at demo data. Nothing here touches the live app." : `Signed in as ${user?.email}. Everything saves to your database and syncs across devices.`}</Text>
+              </StackItem>
+              {storeMode() === "demo" && <Button size="sm" variant="secondary" label="Reset demo" onClick={() => (resetStore(demoSeed), onClose())} />}
+              {user && <Button size="sm" variant="secondary" label="Sign out" onClick={() => signOut(auth).then(() => location.assign("/login"))} />}
+            </HStack>
+          </>
         )}
         {tab === "areas" && <AreasEditor />}
         {tab === "keys" && <KeysEditor />}
         {tab === "sound" && (
-          <div className="col" style={{ gap: 18 }}>
-            <div className="prop-grid" style={{ gridTemplateColumns: "140px 1fr", rowGap: 16 }}>
-              <span>Sound effects</span>
+          <>
+            <Field label="Sound effects">
               <Segmented label="Sound" size="sm" value={s.settings.sound ? "on" : "off"} onChange={(v) => A.setSettings({ sound: v === "on" })} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
-              <span>Volume</span>
-              <div className="row">
-                <input type="range" min={0} max={1} step={0.05} value={s.settings.volume} onChange={(e) => A.setSettings({ volume: Number(e.target.value) })} onPointerUp={() => sfx.check()} style={{ width: 240, accentColor: "var(--accent)" }} aria-label="Volume" disabled={!s.settings.sound} />
-                <span className="caption muted">{Math.round(s.settings.volume * 100)}%</span>
-              </div>
-            </div>
-            <div className="field">
-              <span>Preview</span>
-              <div className="row" style={{ flexWrap: "wrap" }}>
+            </Field>
+            <Field label="Volume">
+              <Slider label="Volume" isLabelHidden width={240} min={0} max={1} step={0.05} value={s.settings.volume} formatValue={(v) => `${Math.round(v * 100)}%`} valueDisplay="text" onChange={(v: number) => A.setSettings({ volume: v })} onChangeEnd={() => sfx.check()} isDisabled={!s.settings.sound} />
+            </Field>
+            <VStack gap={2}>
+              <Text type="label">Preview</Text>
+              <HStack gap={2} wrap="wrap">
                 {(
                   [
                     ["tap", "Click"],
@@ -221,18 +223,14 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
                     ["achievement", "Achievement"],
                   ] as const
                 ).map(([k, l]) => (
-                  <button key={k} className="btn btn-sm" data-sound="none" onClick={() => sfx[k]()}>
-                    {l}
-                  </button>
+                  <Button key={k} size="sm" variant="secondary" label={l} data-sound="none" onClick={() => sfx[k]()} />
                 ))}
-              </div>
-            </div>
-            <p className="caption muted" style={{ margin: 0 }}>
-              Every cue is synthesized on the fly, under 150 ms and mixed low. Different surfaces get different cues so the app is legible by ear.
-            </p>
-          </div>
+              </HStack>
+            </VStack>
+            <Text type="supporting" color="secondary">Every cue is synthesized on the fly, under 150 ms and mixed low. Different surfaces get different cues so the app is legible by ear.</Text>
+          </>
         )}
-      </div>
+      </VStack>
     </Sheet>
   );
 }
@@ -240,12 +238,12 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
 function AvatarPicker() {
   const s = useHub();
   return (
-    <div className="col" style={{ alignItems: "center", gap: 6 }}>
-      <span className="avatar avatar-lg" style={{ width: 64, height: 64, background: coverCss(s.settings.avatar) ?? "var(--bg-sunken)" }}>
+    <VStack hAlign="center" gap={1.5}>
+      <figure className="avatar avatar-lg" style={{ margin: 0, width: 64, height: 64, background: coverCss(s.settings.avatar) ?? "var(--color-background-muted)" }}>
         {!s.settings.avatar && s.settings.ownerName.slice(0, 1)}
-      </span>
+      </figure>
       <CoverPicker compact value={s.settings.avatar} onChange={(v) => A.setSettings({ avatar: v })} height={0} />
-    </div>
+    </VStack>
   );
 }
 
@@ -254,28 +252,22 @@ function AreasEditor() {
   const [name, setName] = useState("");
   const areas = [...s.areas].filter((a) => !a.archivedAt).sort((a, b) => a.sort - b.sort);
   return (
-    <div className="col" style={{ gap: 6 }}>
-      <p className="caption muted" style={{ margin: "0 0 6px" }}>
-        Areas are yours to shape: rename, recolour, reorder, or hide one you’re not using. Hidden areas keep their records.
-      </p>
+    <VStack gap={2}>
+      <Text type="supporting" color="secondary">Areas are yours to shape: rename, recolour, reorder, or hide one you’re not using. Hidden areas keep their records.</Text>
       {areas.map((a, i) => (
-        <div key={a.id} className="row tile" style={{ padding: 8, gap: 10, opacity: a.active ? 1 : 0.55 }}>
-          <IconPicker icon={a.icon} color={a.color} size={34} onIcon={(icon) => A.updateArea(a.id, { icon })} onColor={(color) => A.updateArea(a.id, { color })} label={`Icon and colour for ${a.name}`} />
-          <input className="input grow" value={a.name} onChange={(e) => A.updateArea(a.id, { name: e.target.value })} aria-label="Area name" />
-          <button className="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => A.moveArea(a.id, -1)}>
-            <CaretUp size={16} />
-          </button>
-          <button className="icon-btn" aria-label="Move down" disabled={i === areas.length - 1} onClick={() => A.moveArea(a.id, 1)}>
-            <CaretDown size={16} />
-          </button>
-          <button className="btn btn-sm" style={{ width: 70 }} aria-pressed={a.active} onClick={() => A.updateArea(a.id, { active: !a.active })}>
-            {a.active ? "Hide" : "Show"}
-          </button>
-        </div>
+        <Card key={a.id} variant="muted" padding={2} style={{ opacity: a.active ? 1 : 0.55 }}>
+          <HStack gap={2} vAlign="center">
+            <IconPicker icon={a.icon} color={a.color} size={34} onIcon={(icon) => A.updateArea(a.id, { icon })} onColor={(color) => A.updateArea(a.id, { color })} label={`Icon and colour for ${a.name}`} />
+            <StackItem size="fill">
+              <TextInput label="Area name" isLabelHidden size="sm" width="100%" value={a.name} onChange={(v) => A.updateArea(a.id, { name: v })} />
+            </StackItem>
+            <IconButton size="sm" variant="ghost" label="Move up" icon={<CaretUp />} isDisabled={i === 0} onClick={() => A.moveArea(a.id, -1)} />
+            <IconButton size="sm" variant="ghost" label="Move down" icon={<CaretDown />} isDisabled={i === areas.length - 1} onClick={() => A.moveArea(a.id, 1)} />
+            <ToggleButton size="sm" label={a.active ? "Hide" : "Show"} isPressed={!a.active} onPressedChange={() => A.updateArea(a.id, { active: !a.active })} />
+          </HStack>
+        </Card>
       ))}
       <form
-        className="row"
-        style={{ marginTop: 8 }}
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) return;
@@ -283,15 +275,16 @@ function AreasEditor() {
           setName("");
         }}
       >
-        <input className="input" placeholder="New area — e.g. Fitness, Side project" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn" disabled={!name.trim()}>
-          <Plus size={14} /> Add area
-        </button>
+        <HStack gap={2} vAlign="center">
+          <StackItem size="fill">
+            <TextInput label="New area" isLabelHidden width="100%" placeholder="New area — e.g. Fitness, Side project" value={name} onChange={setName} />
+          </StackItem>
+          <Button type="submit" variant="secondary" icon={<Plus />} label="Add area" isDisabled={!name.trim()} />
+        </HStack>
       </form>
-    </div>
+    </VStack>
   );
 }
-
 function KeysEditor() {
   const s = useHub();
   const [rec, setRec] = useState<string | null>(null);
@@ -319,30 +312,24 @@ function KeysEditor() {
     return () => window.removeEventListener("keydown", k, true);
   }, [rec, s.settings.keys, s.settings.navKeys]);
   return (
-    <div className="col" style={{ gap: 14 }}>
-      <div className="prop-grid" style={{ gridTemplateColumns: "140px 1fr" }}>
-        <span>Move selector</span>
+    <VStack gap={3}>
+      <Field label="Move selector">
         <Segmented label="Navigation keys" size="sm" value={s.settings.navKeys} onChange={(v) => A.setSettings({ navKeys: v })} options={[{ value: "arrows", label: "Arrow keys" }, { value: "wasd", label: "Arrows + WASD" }]} />
-      </div>
-      <p className="caption muted" style={{ margin: 0 }}>
-        Enter clicks the selected item · 1–9 jump to sidebar modules · Esc clears. Click a shortcut below and press the new keys.
-      </p>
-      <div className="bento" style={{ gap: "4px 24px" }}>
+      </Field>
+      <Text type="supporting" color="secondary">Enter clicks the selected item · 1–9 jump to sidebar modules · Esc clears. Click a shortcut below and press the new keys.</Text>
+      <Grid columns={{ minWidth: 260, max: 2, repeat: "fit" }} gap={1}>
         {KEY_ACTIONS.map((a) => (
-          <div key={a.id} className="row span-6" style={{ minHeight: 34 }}>
-            <span className="callout grow">{a.label}</span>
-            <button className={`btn btn-sm ${rec === a.id ? "btn-accent" : ""}`} style={{ minWidth: 92, fontFamily: "var(--font-mono)" }} onClick={() => setRec(rec === a.id ? null : a.id)} data-sound="none">
-              {rec === a.id ? "Press keys…" : keys[a.id] ? prettyCombo(keys[a.id]) : "—"}
-            </button>
-          </div>
+          <HStack key={a.id} gap={2} vAlign="center">
+            <StackItem size="fill">
+              <Text>{a.label}</Text>
+            </StackItem>
+            <ToggleButton size="sm" label={rec === a.id ? "Press keys…" : keys[a.id] ? prettyCombo(keys[a.id]) : "—"} isPressed={rec === a.id} onPressedChange={() => setRec(rec === a.id ? null : a.id)} data-sound="none" />
+          </HStack>
         ))}
-      </div>
-      <div className="row">
-        <span className="spacer" />
-        <button className="btn btn-sm btn-ghost" onClick={() => A.setSettings({ keys: {} })}>
-          Reset to defaults
-        </button>
-      </div>
-    </div>
+      </Grid>
+      <HStack hAlign="end">
+        <Button size="sm" variant="ghost" label="Reset to defaults" onClick={() => A.setSettings({ keys: {} })} />
+      </HStack>
+    </VStack>
   );
 }

@@ -19,6 +19,12 @@ import { useOpenQuestions } from "./BrainMessages";
 import Dock, { usePlayer } from "./Dock";
 import { LevelRing } from "./game";
 import { AreaDot, Sheet, spring } from "./ui";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Button } from "@astryxdesign/core/Button";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 
 const TABS = [
   { href: "/today", label: "Today", icon: Sun },
@@ -105,9 +111,9 @@ export function PlayerChip({ onClick }: { onClick: () => void }) {
 export function PlayerSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} label="Player">
-      <div className="dock-in-sheet">
+      <section className="dock-in-sheet">
         <Dock rail={false} />
-      </div>
+      </section>
     </Sheet>
   );
 }
@@ -126,48 +132,41 @@ export function MoreSheet({ open, onClose, onSearch, onSettings }: { open: boole
   };
   return (
     <Sheet open={open} onClose={onClose} label="More">
-      <button className="sb-search" style={{ height: 44, marginBottom: 4 }} onClick={() => (onClose(), onSearch())}>
-        <MagnifyingGlass size={18} />
-        <span className="grow" style={{ textAlign: "left" }}>
-          Search everything
-        </span>
-      </button>
-      <div className="more-grid">
+      <Button variant="secondary" size="lg" icon={<MagnifyingGlass />} label="Search everything" onClick={() => (onClose(), onSearch())} />
+      <Grid columns={3} gap={2}>
         {MORE.map((m) => {
           const I = m.icon;
           const on = path.startsWith(m.href);
           return (
-            <button key={m.href} className="more-tile" aria-current={on ? "page" : undefined} onClick={() => go(m.href)} data-sound="nav">
-              <I size={26} weight={on ? "fill" : "duotone"} />
-              <span>{m.label}{m.href === "/brain" && questions > 0 ? ` (${questions})` : ""}</span>
-            </button>
+            <ClickableCard key={m.href} label={m.label} variant={on ? "yellow" : "muted"} padding={3} onClick={() => go(m.href)} data-sound="nav">
+              <VStack gap={1} hAlign="center">
+                <I size={26} weight={on ? "fill" : "duotone"} />
+                <Text type="supporting" weight="medium">
+                  {m.label}
+                  {m.href === "/brain" && questions > 0 ? ` (${questions})` : ""}
+                </Text>
+              </VStack>
+            </ClickableCard>
           );
         })}
-      </div>
-      <div className="label" style={{ marginTop: 4 }}>
-        Area filter
-      </div>
-      <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-        <button className="chip chip-lg" aria-pressed={s.ui.area === "all"} onClick={() => A.setUi({ area: "all" })}>
-          All areas
-        </button>
+      </Grid>
+      <Text type="label" color="secondary">Area filter</Text>
+      <HStack gap={2} wrap="wrap">
+        <ToggleButton label="All areas" isPressed={s.ui.area === "all"} onPressedChange={() => A.setUi({ area: "all" })} />
         {areas.map((a) => (
-          <button key={a.id} className="chip chip-lg chip-area" aria-pressed={s.ui.area === a.id} style={{ "--c": a.color } as CSSProperties} onClick={() => A.setUi({ area: s.ui.area === a.id ? "all" : a.id })}>
-            <AreaDot area={a} /> {a.name}
-            <span className="faint">Lv {levelFromXp(areaXp[a.id] ?? 0).level}</span>
-          </button>
+          <ToggleButton key={a.id} icon={<AreaDot area={a} />} label={`${a.name} · Lv ${levelFromXp(areaXp[a.id] ?? 0).level}`} isPressed={s.ui.area === a.id} onPressedChange={() => A.setUi({ area: s.ui.area === a.id ? "all" : a.id })} />
         ))}
-      </div>
-      <div className="row" style={{ marginTop: 8 }}>
+      </HStack>
+      <HStack gap={2}>
         {live.mode === "demo" && (
-          <Link href="/login" className="btn grow" onClick={onClose}>
-            <SignIn size={16} /> Sign in for live data
-          </Link>
+          <StackItem size="fill">
+            <Button variant="secondary" icon={<SignIn />} label="Sign in for live data" href="/login" as={Link} onClick={onClose} width="100%" />
+          </StackItem>
         )}
-        <button className="btn grow" onClick={() => (onClose(), onSettings())}>
-          <GearSix size={16} /> Settings
-        </button>
-      </div>
+        <StackItem size="fill">
+          <Button variant="secondary" icon={<GearSix />} label="Settings" onClick={() => (onClose(), onSettings())} width="100%" />
+        </StackItem>
+      </HStack>
     </Sheet>
   );
 }
