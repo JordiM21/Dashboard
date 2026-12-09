@@ -145,7 +145,7 @@ export default function TaskRow({ t, selected, showProject = true, draggable, co
         </Text>
       )}
       {t.estimate ? <Text className="t-meta" type="supporting">{`${t.estimate}m`}</Text> : null}
-      {xp > 0 && <Text className="t-meta" type="supporting" weight="semibold">{`+${xp}`}</Text>}
+      {xp > 0 && <Text className="t-meta t-xp" type="supporting" weight="semibold">{`+${xp}`}</Text>}
       <Circle weight="fill" size={8} color={area?.color} aria-label={area?.name} />
     </HStack>
   );

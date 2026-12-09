@@ -22,7 +22,7 @@ interface Fly {
   to: { x: number; y: number };
 }
 
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches || getState().settings.look?.motion === "off";
 
 async function burst(opts: { x: number; y: number; count: number; spread?: number }) {
   if (reduced() || getState().settings.game !== "full") return;

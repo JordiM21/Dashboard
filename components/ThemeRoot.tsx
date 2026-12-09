@@ -1,8 +1,8 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { Theme } from "@astryxdesign/core/theme";
-import { letjuniorTheme } from "@/themes/letjunior/letjunior";
+import { lookTheme, useLook } from "@/lib/hub/look";
 
 /** The Shell owns light/dark (Settings) and writes it to <html data-theme>; Astryx follows that attribute. */
 const subscribe = (f: () => void) => {
@@ -14,8 +14,10 @@ const read = () => (document.documentElement.dataset.theme === "dark" ? "dark" :
 
 export default function ThemeRoot({ children }: { children: ReactNode }) {
   const mode = useSyncExternalStore(subscribe, read, () => "system" as const);
+  const look = useLook();
+  const theme = useMemo(() => lookTheme(look), [look]);
   return (
-    <Theme theme={letjuniorTheme} mode={mode}>
+    <Theme theme={theme} mode={mode}>
       {children}
     </Theme>
   );

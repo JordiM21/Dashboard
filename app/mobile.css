@@ -43,7 +43,7 @@ button, a, [role="checkbox"], summary, .task-row { touch-action: manipulation; }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
   display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: var(--material); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
+  background: var(--material); backdrop-filter: var(--_frost, blur(24px) saturate(180%));
   border-top: 1px solid var(--line);
 }
 .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 52px; color: var(--text-2); border-radius: 14px; isolation: isolate; }
@@ -167,3 +167,24 @@ button, a, [role="checkbox"], summary, .task-row { touch-action: manipulation; }
 }
 
 }
+
+/* ================================================================ above Astryx
+   Rules that hide or reshape an Astryx component must sit outside @layer legacy:
+   inside it they lose to Astryx's own display/grid and silently do nothing. */
+
+/* Task rows read their own width: the title keeps its room and metadata drops out first. */
+.task-row { container-type: inline-size; }
+@container (max-width: 520px) { .task-row .t-meta:not(.t-xp) { display: none; } }
+@container (max-width: 300px) { .task-row .t-xp { display: none; } }
+@media (hover: none), (pointer: coarse) { .task-row .t-actions, .task-row .grip { display: none; } }
+
+
+@media (max-width: 767px) {
+  /* Board and week scroll sideways with snapping on phones instead of squeezing every column. */
+  .board.board, .week.week { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: var(--spacing-2); margin-inline: calc(var(--spacing-4) * -1); padding: 0 var(--spacing-4) var(--spacing-2); }
+  .board.board > *, .week.week > * { flex: 0 0 82%; scroll-snap-align: center; }
+  .week-compact.week-compact > * { flex-basis: 46%; }
+}
+
+/* Settings → Appearance → Motion: Off. */
+[data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; }

@@ -7,6 +7,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { sfx, sfxFor } from "@/lib/hub/sound";
+import { publishLook } from "@/lib/hub/look";
 import KeyboardLayer, { CheatSheet } from "./Keys";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
@@ -171,6 +172,9 @@ function Ready({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener("change", apply);
   }, [s.settings.theme]);
 
+  // appearance: the theme root reads it from here (it mounts before the store)
+  useEffect(() => publishLook(s.settings.look), [s.settings.look]);
+
   // close the inspector (and phone sheets) on navigation
   useEffect(() => {
     setRec(null);
@@ -268,7 +272,7 @@ function Ready({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <MotionConfig reducedMotion={s.settings.game === "off" ? "always" : "user"}>
+    <MotionConfig reducedMotion={s.settings.game === "off" || s.settings.look?.motion === "off" ? "always" : "user"}>
       <Ctx.Provider value={ctx}>
         <MenuProvider>
           {mobile ? (

@@ -287,6 +287,9 @@ export interface Settings {
   avatar?: string;
   sound: boolean;
   volume: number; // 0–1
+  clickSounds?: boolean; // false = only rewards make a sound
+  soundPack?: "soft" | "bubbly" | "retro" | "chime" | "warm";
+  look?: Partial<import("./look").Look>; // colour theme, text size, density, corners, motion
   navKeys: "arrows" | "wasd"; // WASD also moves the selector when chosen; arrows always do
   keys: Record<string, string>; // action id -> combo, overrides lib/hub/keys.ts defaults
   librarySort?: "manual" | "name" | "updated" | "count";

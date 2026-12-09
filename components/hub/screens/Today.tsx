@@ -27,6 +27,7 @@ import { Toolbar, useArea, useShell } from "../Shell";
 import TaskRow, { rowMotion } from "../TaskRow";
 import { BossHp, PhaseBanner } from "../game";
 import { Fade, Money } from "../ui";
+import { presetOf, useLook } from "@/lib/hub/look";
 import { DayCol } from "./Tasks";
 
 type Tasks = ReturnType<typeof useHub>["tasks"];
@@ -97,6 +98,7 @@ function NextUp({ focus }: { focus: Tasks }) {
   const live = useLive();
   const { planDay, inspect } = useShell();
   const nowMin = useNowMin(30000);
+  const look = useLook();
   const cls = classesOn(today(), live, s).find((c) => c.endMin > nowMin && c.startMin - nowMin <= 120);
   const top = focus[0];
   const game = s.settings.game !== "off";
@@ -130,12 +132,12 @@ function NextUp({ focus }: { focus: Tasks }) {
   }
 
   return (
-    <Card variant="purple" padding={6} minHeight={220}>
+    <Card variant={presetOf(look).card} padding={6} minHeight={220}>
       <VStack gap={2} height="100%">
         <Text type="label" color="accent">
           {kicker}
         </Text>
-        <Heading level={2} type="display-2" maxLines={2}>
+        <Heading level={2} type="display-2" maxLines={3}>
           {title}
         </Heading>
         <Text color="secondary">{meta}</Text>

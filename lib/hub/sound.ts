@@ -30,6 +30,16 @@ function ac(): AudioContext | null {
   return ctx;
 }
 
+/** Sound packs reshape every cue the same way, so the family stays coherent whichever you pick. */
+export const PACKS = {
+  soft: { label: "Soft", pitch: 1, len: 1, gain: 1 },
+  bubbly: { label: "Bubbly", pitch: 1.3, len: 0.75, gain: 1, type: "sine" as OscillatorType },
+  retro: { label: "Retro", pitch: 1, len: 0.9, gain: 0.4, type: "square" as OscillatorType, noNoise: true },
+  chime: { label: "Chime", pitch: 2, len: 2.2, gain: 0.8, type: "sine" as OscillatorType, noNoise: true },
+  warm: { label: "Warm", pitch: 0.6, len: 1.3, gain: 1.2, type: "triangle" as OscillatorType },
+};
+const pack = (): (typeof PACKS)[keyof typeof PACKS] & { type?: OscillatorType; noNoise?: boolean } => PACKS[getState().settings.soundPack ?? "soft"] ?? PACKS.soft;
+
 interface Tone {
   f: number; // start frequency
   to?: number; // glide target
@@ -117,7 +127,7 @@ export const sfx = {
   open: once(() => tone({ f: 380, to: 520, dur: 0.09, g: 0.03 })),
   close: once(() => tone({ f: 520, to: 360, dur: 0.08, g: 0.025 })),
   /** Page transition — barely-there air. */
-  page: () => noise({ dur: 0.16, g: 0.012, f: 500, to: 1600, q: 0.8 }),
+  page: () => getState().settings.clickSounds !== false && noise({ dur: 0.16, g: 0.012, f: 500, to: 1600, q: 0.8 }),
   /** Keyboard selector step. */
   step: () => tone({ f: 1500, dur: 0.018, g: 0.012, type: "triangle" }),
   /** XP lands in the Dock — a small sparkle. */
@@ -134,6 +144,7 @@ export const sfx = {
 export function sfxFor(el: Element | null): void {
   const t = el?.closest<HTMLElement>("[data-sound], button, a, [role=checkbox], [role=option], summary, select");
   if (!t || (t as HTMLButtonElement).disabled) return;
+  if (getState().settings.clickSounds === false) return;
   const named = t.dataset.sound as keyof typeof sfx | "none" | undefined;
   if (named === "none") return;
   if (named && named in sfx) return void sfx[named]();

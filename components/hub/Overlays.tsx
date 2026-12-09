@@ -76,7 +76,8 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
       ...s.items.filter((i) => !i.archivedAt && hit(i.title)).slice(0, 5).map((i) => ({ id: i.id, group: "Items", label: i.title, hint: s.collections.find((c) => c.id === i.collectionId)?.name, icon: <SquaresFour size={18} />, run: () => inspect({ kind: "item", id: i.id }) })),
       ...live.files.filter((f) => hit(f.title) || f.tags.some(hit)).slice(0, 4).map((f) => ({ id: f.id, group: "Resources", label: f.title, icon: <SquaresFour size={18} />, run: () => window.open(`/api/resources/files/${f.id}/content`, "_blank") })),
     ];
-    return [...ents, ...actions.filter((a) => a.id === "new-task" || hit(a.label))];
+    // Matches first, "Create task" last: Enter on "settings" opens Settings instead of filing a task called "settings".
+    return [...ents, ...actions.filter((a) => a.id !== "new-task" && hit(a.label)), actions[0]];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, s, live]);
 

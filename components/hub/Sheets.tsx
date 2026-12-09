@@ -13,7 +13,8 @@ import { addDays, isEvening, relDay, today, weekStart } from "@/lib/hub/util";
 import { Select, Segmented, Sheet } from "./ui";
 import { CaretDown, CaretUp, Plus } from "@phosphor-icons/react";
 import { bindings, comboOf, KEY_ACTIONS, prettyCombo } from "@/lib/hub/keys";
-import { sfx } from "@/lib/hub/sound";
+import { PACKS, sfx } from "@/lib/hub/sound";
+import { DEFAULT_LOOK, PRESETS, type Look } from "@/lib/hub/look";
 import { toast } from "@/lib/hub/fx";
 import { CoverPicker, IconPicker, SWATCHES, coverCss } from "./Customize";
 import { useArea } from "./Shell";
@@ -156,10 +157,10 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useHub();
   const { user } = useAuth();
-  const [tab, setTab] = useState<"general" | "areas" | "keys" | "sound">("general");
+  const [tab, setTab] = useState<"general" | "look" | "areas" | "keys" | "sound">("general");
   return (
     <Sheet open={open} onClose={onClose} wide label="Settings">
-      <Segmented label="Settings section" size="sm" value={tab} onChange={setTab} options={[{ value: "general", label: "General" }, { value: "areas", label: "Areas" }, { value: "keys", label: "Keys" }, { value: "sound", label: "Sound" }]} />
+      <Segmented label="Settings section" size="sm" value={tab} onChange={setTab} options={[{ value: "general", label: "General" }, { value: "look", label: "Appearance" }, { value: "sound", label: "Sound" }, { value: "areas", label: "Areas" }, { value: "keys", label: "Keys" }]} />
       <VStack gap={4} minHeight={380}>
         {tab === "general" && (
           <>
@@ -169,12 +170,6 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
                 <TextInput label="Your name" width="100%" value={s.settings.ownerName} onChange={(v) => A.setSettings({ ownerName: v })} />
               </StackItem>
             </HStack>
-            <Field label="Theme">
-              <Segmented label="Theme" size="sm" value={s.settings.theme} onChange={(v) => A.setSettings({ theme: v })} options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
-            </Field>
-            <Field label="Game layer">
-              <Segmented label="Game layer" size="sm" value={s.settings.game} onChange={(v) => A.setSettings({ game: v })} options={[{ value: "full", label: "Full" }, { value: "subtle", label: "Subtle" }, { value: "off", label: "Off" }]} />
-            </Field>
             <Field label="Rest day">
               <Select aria-label="Rest day" style={{ width: 200 }} value={s.settings.restDay} onChange={(e) => A.setSettings({ restDay: Number(e.target.value) })}>
                 {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => (
@@ -184,23 +179,31 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
                 ))}
               </Select>
             </Field>
-            <Text type="supporting" color="secondary">Subtle drops confetti and bursts. Off hides the Dock and every reward — the app still works the same.</Text>
             <Divider />
             <HStack gap={2} vAlign="center">
               <StackItem size="fill">
                 <Text color="secondary">{storeMode() === "demo" ? "You’re looking at demo data. Nothing here touches the live app." : `Signed in as ${user?.email}. Everything saves to your database and syncs across devices.`}</Text>
               </StackItem>
-              {storeMode() === "demo" && <Button size="sm" variant="secondary" label="Reset demo" onClick={() => (resetStore(demoSeed), onClose())} />}
-              {user && <Button size="sm" variant="secondary" label="Sign out" onClick={() => signOut(auth).then(() => location.assign("/login"))} />}
+              <StackItem size="static">
+                {storeMode() === "demo" && <Button size="sm" variant="secondary" label="Reset demo" onClick={() => (resetStore(demoSeed), onClose())} />}
+                {user && <Button size="sm" variant="secondary" label="Sign out" onClick={() => signOut(auth).then(() => location.assign("/login"))} />}
+              </StackItem>
             </HStack>
           </>
         )}
+        {tab === "look" && <LookEditor />}
         {tab === "areas" && <AreasEditor />}
         {tab === "keys" && <KeysEditor />}
         {tab === "sound" && (
           <>
             <Field label="Sound effects">
               <Segmented label="Sound" size="sm" value={s.settings.sound ? "on" : "off"} onChange={(v) => A.setSettings({ sound: v === "on" })} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
+            </Field>
+            <Field label="Sound pack">
+              <Segmented label="Sound pack" size="sm" value={s.settings.soundPack ?? "soft"} onChange={(v) => (A.setSettings({ soundPack: v }), setTimeout(sfx.check, 0))} options={(Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => ({ value: k, label: PACKS[k].label }))} />
+            </Field>
+            <Field label="Click sounds">
+              <Segmented label="Click sounds" size="sm" value={s.settings.clickSounds === false ? "off" : "on"} onChange={(v) => A.setSettings({ clickSounds: v === "on" })} options={[{ value: "on", label: "Every click" }, { value: "off", label: "Rewards only" }]} />
             </Field>
             <Field label="Volume">
               <Slider label="Volume" isLabelHidden width={240} min={0} max={1} step={0.05} value={s.settings.volume} formatValue={(v) => `${Math.round(v * 100)}%`} valueDisplay="text" onChange={(v: number) => A.setSettings({ volume: v })} onChangeEnd={() => sfx.check()} isDisabled={!s.settings.sound} />
@@ -227,11 +230,60 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
                 ))}
               </HStack>
             </VStack>
-            <Text type="supporting" color="secondary">Every cue is synthesized on the fly, under 150 ms and mixed low. Different surfaces get different cues so the app is legible by ear.</Text>
+            <Text type="supporting" color="secondary">Every cue is synthesized on the fly and mixed low; a pack reshapes all of them the same way. Rewards only keeps level-ups, XP and achievements and silences clicks and page changes.</Text>
           </>
         )}
       </VStack>
     </Sheet>
+  );
+}
+
+/** Appearance: every choice compiles into the Astryx theme (lib/hub/look.ts), so it reaches every component. */
+function LookEditor() {
+  const s = useHub();
+  const look: Look = { ...DEFAULT_LOOK, ...s.settings.look };
+  const set = (patch: Partial<Look>) => A.setSettings({ look: { ...look, ...patch } });
+  const preset = PRESETS.find((p) => p.id === look.preset) ?? PRESETS[0];
+  return (
+    <>
+      <Field label="Mode">
+        <Segmented label="Mode" size="sm" value={s.settings.theme} onChange={(v) => A.setSettings({ theme: v })} options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
+      </Field>
+      <Field label="Colour">
+        <HStack gap={1.5} wrap="wrap" vAlign="center">
+          {PRESETS.map((p) => (
+            <button key={p.id} className="swatch swatch-lg" title={p.label} aria-label={p.label} aria-pressed={!look.accent && look.preset === p.id} style={{ background: p.accent }} onClick={() => set({ preset: p.id, accent: undefined })} />
+          ))}
+          <label className="swatch swatch-lg swatch-custom" title="Your own colour" data-pressed={!!look.accent}>
+            <input type="color" value={look.accent ?? preset.accent} onChange={(e) => set({ accent: e.target.value.toUpperCase() })} aria-label="Your own colour" />
+          </label>
+          <Text type="supporting" color="secondary">{look.accent ? `Your colour on ${preset.label}` : preset.label}</Text>
+        </HStack>
+      </Field>
+      <Field label="Text size">
+        <Segmented label="Text size" size="sm" value={String(look.text)} onChange={(v) => set({ text: Number(v) as Look["text"] })} options={[{ value: "13", label: "Small" }, { value: "14", label: "Default" }, { value: "15", label: "Large" }, { value: "16", label: "Larger" }, { value: "17", label: "Largest" }]} />
+      </Field>
+      <Field label="Density">
+        <Segmented label="Density" size="sm" value={look.density} onChange={(density) => set({ density })} options={[{ value: "compact", label: "Compact" }, { value: "default", label: "Default" }, { value: "roomy", label: "Roomy" }]} />
+      </Field>
+      <Field label="Corners">
+        <Segmented label="Corners" size="sm" value={look.corners} onChange={(corners) => set({ corners })} options={[{ value: "square", label: "Square" }, { value: "soft", label: "Soft" }, { value: "round", label: "Round" }, { value: "pill", label: "Pill" }]} />
+      </Field>
+      <Field label="Motion">
+        <Segmented label="Motion" size="sm" value={look.motion} onChange={(motion) => set({ motion })} options={[{ value: "snappy", label: "Snappy" }, { value: "lively", label: "Lively" }, { value: "calm", label: "Calm" }, { value: "off", label: "Off" }]} />
+      </Field>
+      <Field label="Celebrations">
+        <Segmented label="Celebrations" size="sm" value={s.settings.game} onChange={(v) => A.setSettings({ game: v })} options={[{ value: "full", label: "Full" }, { value: "subtle", label: "Subtle" }, { value: "off", label: "Off" }]} />
+      </Field>
+      <HStack gap={2} vAlign="center">
+        <StackItem size="fill">
+          <Text type="supporting" color="secondary">Applies everywhere at once and follows you to every device. Motion Off also stops confetti; Celebrations Off hides the Dock and every reward.</Text>
+        </StackItem>
+        <StackItem size="static">
+          <Button size="sm" variant="ghost" label="Reset appearance" isDisabled={!s.settings.look} onClick={() => A.setSettings({ look: undefined })} />
+        </StackItem>
+      </HStack>
+    </>
   );
 }
 
