@@ -3,7 +3,7 @@
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Sun, Tray, CheckSquare, Target, GraduationCap, Wallet, Books, MagnifyingGlass, GearSix, SignIn, PushPin, Kanban, PlugsConnected, Megaphone, Brain, Circle,
+  Sun, Tray, CheckSquare, Target, GraduationCap, Wallet, Books, MagnifyingGlass, GearSix, SignIn, PushPin, Kanban, PlugsConnected, Megaphone, Brain, Circle, FilmSlate,
   type Icon,
 } from "@phosphor-icons/react";
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
@@ -30,6 +30,7 @@ export const NAV: { href: string; label: string; icon: Icon }[] = [
   { href: "/finance", label: "Finance", icon: Wallet },
   { href: "/library", label: "Library", icon: Books },
   { href: "/marketing", label: "Marketing", icon: Megaphone },
+  { href: "/content", label: "Content", icon: FilmSlate },
   { href: "/connections", label: "Connections", icon: PlugsConnected },
   { href: "/brain", label: "Brain", icon: Brain },
 ];
